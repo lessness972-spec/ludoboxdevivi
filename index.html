@@ -163,6 +163,40 @@ button {
   transform: scale(1.15) rotate(3deg);
 }
 
+/* Niveaux : niveau 2 = image floutée, niveau 3 = pas d'image (montrée seulement à la bonne réponse) */
+.image-floue { filter: blur(7px); opacity: .85; transition: filter .4s ease, opacity .4s ease; }
+.image-cachee { display: none !important; }
+/* Niveau 1 : après une erreur, la bonne réponse brille pour aider */
+.indice { box-shadow: 0 0 0 4px #fde047, 0 0 30px 8px rgba(253,224,71,.75) !important; animation: indicePulse 1s ease-in-out infinite; }
+@keyframes indicePulse { 50% { transform: scale(1.07); } }
+.badge-niveau {
+  position: absolute; top: 6px; right: 8px; font-size: 11px; font-weight: 900; letter-spacing: 1px;
+  color: #fbbf24; background: rgba(2, 6, 23, .7); border-radius: 999px; padding: 1px 7px; pointer-events: none;
+}
+.mod-btn { position: relative; }
+/* Activités récompense fermées (dessin, course, mémoire) */
+.mod-btn.recompense-fermee img, .mod-btn.recompense-fermee > div:first-child { filter: grayscale(1) brightness(.6); }
+.mod-btn.recompense-fermee::after {
+  content: '🔒'; position: absolute; top: 8px; left: 10px; font-size: 22px; pointer-events: none;
+}
+.badge-jeton {
+  position: absolute; top: 6px; right: 8px; font-size: 12px; font-weight: 900; color: #052e16;
+  background: #34d399; border-radius: 999px; padding: 1px 8px; pointer-events: none;
+}
+/* Le dé */
+#de-overlay { position: fixed; inset: 0; z-index: 90; background: rgba(2, 6, 23, .82); display: none;
+  flex-direction: column; align-items: center; justify-content: center; gap: 18px; }
+#de-overlay.on { display: flex; }
+#de-face { width: 150px; height: 150px; border-radius: 32px; background: linear-gradient(#fff, #e2e8f0);
+  box-shadow: 0 12px 0 #94a3b8, 0 0 60px rgba(251, 191, 36, .45); display: flex; align-items: center;
+  justify-content: center; font-size: 84px; user-select: none; }
+#de-face.roule { animation: de-roule .18s linear infinite; }
+@keyframes de-roule { 0% { transform: rotate(0) scale(1); } 50% { transform: rotate(14deg) scale(1.08); } 100% { transform: rotate(0) scale(1); } }
+#de-face.pose { animation: de-pose .5s cubic-bezier(.175, .885, .32, 1.275); }
+@keyframes de-pose { 0% { transform: scale(.6) rotate(-30deg); } 100% { transform: scale(1) rotate(0); } }
+.btn-de { animation: de-attire 2.4s ease-in-out infinite; }
+@keyframes de-attire { 0%, 100% { transform: rotate(0); } 10% { transform: rotate(-8deg); } 20% { transform: rotate(8deg); } 30% { transform: rotate(0); } }
+
 /* Highlight doré quand la voix lit une carte */
 .clay-card.speaking, .rounded-2xl.speaking {
   outline: 6px solid #fbbf24 !important;
@@ -524,6 +558,10 @@ footer {
           <h2 class="text-xl md:text-3xl font-black text-amber-400 text-center uppercase tracking-widest drop-shadow-md">
             🌟 CHOISIS UNE ACTIVITÉ 🌟
           </h2>
+
+          <button type="button" onclick="lancerDe()" class="btn-de clay-btn bg-gradient-to-b from-amber-300 to-amber-500 text-indigo-950 font-black text-lg md:text-2xl rounded-3xl px-8 py-4 border-b-8 border-amber-700 cursor-pointer hover:brightness-110 flex items-center gap-3">
+            <span class="text-4xl md:text-5xl" aria-hidden="true">🎲</span> Lance le dé !
+          </button>
 
           <div class="home-activity-grid grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 w-full">
             <!-- Core modules -->
@@ -897,6 +935,13 @@ footer {
     </p>
   </div>
 
+  <!-- Niveau validé : passage au niveau suivant et récompense à choisir -->
+  <div id="bravo-niveau" class="hidden w-full max-w-md bg-emerald-950/50 border-2 border-emerald-400/40 rounded-3xl p-5 flex-col items-center gap-3 shadow-2xl">
+    <p id="bravo-niveau-txt" class="text-emerald-300 font-black text-lg md:text-2xl text-center"></p>
+    <p class="text-white/80 font-bold text-sm text-center">🎟️ Tu as gagné une récompense ! Choisis :</p>
+    <div id="bravo-recompenses" class="flex flex-wrap items-center justify-center gap-3"></div>
+  </div>
+
   <div class="flex flex-col sm:flex-row items-center justify-center gap-4 mt-2">
     <button id="btn-bravo-menu" class="clay-btn bg-gradient-to-b from-amber-400 to-orange-500 text-indigo-950 font-extrabold text-lg md:text-2xl rounded-full px-10 py-4 border-b-8 border-orange-700 cursor-pointer hover:scale-105 flex items-center gap-3 transition-all">
       ⬅️ MENU
@@ -905,6 +950,12 @@ footer {
       🔄 REJOUER !
     </button>
   </div>
+</div>
+
+<!-- ==================== LE DÉ : il choisit un jeu pour l'enfant ==================== -->
+<div id="de-overlay" role="dialog" aria-label="Le dé choisit un jeu">
+  <div id="de-face">🎲</div>
+  <p id="de-txt" class="text-white font-black text-xl md:text-3xl text-center px-4">Le dé roule…</p>
 </div>
 
 <!-- ==================== OVERLAY: SUCCESS / ERROR ==================== -->
@@ -980,12 +1031,37 @@ footer {
     </div>
 
     <div class="flex flex-col gap-1.5">
-      <label class="text-xs font-bold text-white/60 uppercase tracking-wider">🎯 Niveau de difficulté :</label>
+      <label class="text-xs font-bold text-white/60 uppercase tracking-wider">🎂 Âge de l'enfant :</label>
       <div class="grid grid-cols-3 gap-2">
-        <button onclick="setDifficulty('easy', this)" class="diff-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-slate-800 text-white border-slate-950 cursor-pointer">Facile (2 choix)</button>
-        <button onclick="setDifficulty('medium', this)" class="diff-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-amber-400 text-indigo-950 border-amber-600 cursor-pointer">Moyen (3 choix)</button>
-        <button onclick="setDifficulty('hard', this)" class="diff-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-slate-800 text-white border-slate-950 cursor-pointer">Difficile (4 choix)</button>
+        <button data-age="3-4" onclick="setAge('3-4', this)" class="age-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-slate-800 text-white border-slate-950 cursor-pointer">3-4 ans</button>
+        <button data-age="4-5" onclick="setAge('4-5', this)" class="age-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-slate-800 text-white border-slate-950 cursor-pointer">4-5 ans</button>
+        <button data-age="5-6" onclick="setAge('5-6', this)" class="age-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-slate-800 text-white border-slate-950 cursor-pointer">5-6 ans</button>
       </div>
+      <p class="text-[10px] text-white/50 leading-snug">Chaque jeu démarre au niveau de cet âge (3-4 ans : niveau 1, 4-5 ans : niveau 2, 5-6 ans : niveau 3), puis s'adapte tout seul. Changer l'âge remet les niveaux des jeux à zéro.</p>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label class="text-xs font-bold text-white/60 uppercase tracking-wider">🎯 Niveau :</label>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <button data-niveau="auto" onclick="setDifficulty('auto', this)" class="diff-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-amber-400 text-indigo-950 border-amber-600 cursor-pointer">Automatique</button>
+        <button data-niveau="1" onclick="setDifficulty(1, this)" class="diff-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-slate-800 text-white border-slate-950 cursor-pointer">1 · Petit</button>
+        <button data-niveau="2" onclick="setDifficulty(2, this)" class="diff-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-slate-800 text-white border-slate-950 cursor-pointer">2 · Moyen</button>
+        <button data-niveau="3" onclick="setDifficulty(3, this)" class="diff-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-slate-800 text-white border-slate-950 cursor-pointer">3 · Grand</button>
+      </div>
+      <p class="text-[10px] text-white/50 leading-snug">
+        <strong>1 · Petit (3-4 ans)</strong> : images nettes, réponses illuminées, 3 choix très différents. Après une erreur, la mascotte dit le nom de la carte touchée et la bonne réponse brille.
+        <strong>2 · Moyen (4-5 ans)</strong> : images floutées, réponses illuminées, 3 choix, questions plus variées (minuscules, nombres jusqu'à 10…).
+        <strong>3 · Grand (5-6 ans)</strong> : plus d'image ni d'illumination, 4 choix qui se ressemblent (b/d, 6/9…), une seule chance, les choix ne sont plus lus (la bulle les relit). Nouvelles questions : nombres jusqu'à 20, additions, écrire un mot, ranger dans l'ordre.
+        En <strong>automatique</strong>, chaque jeu a son propre niveau : l'enfant monte quand il trouve 8 réponses sur 10 du premier coup, et redescend après 2 parties difficiles de suite.
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label class="flex items-center gap-2 text-xs font-bold text-white/70 cursor-pointer">
+        <input id="recompenses-libres" type="checkbox" onchange="basculerRecompensesLibres(this.checked)" class="w-4 h-4 accent-amber-400">
+        🎟️ Dessin, course et mémoire toujours ouverts
+      </label>
+      <p class="text-[10px] text-white/50 leading-snug">Décoché (conseillé) : ce sont des récompenses. L'enfant gagne un ticket chaque fois qu'il valide un niveau, et un ticket ouvre une activité.</p>
     </div>
 
     <div class="flex flex-col gap-2 bg-slate-950/40 p-3 rounded-2xl border border-white/5">
@@ -1341,7 +1417,7 @@ const SYLLABE_PHONETIQUE = {
   'LEIL': 'leille', 'LEIL': 'leille',
   'SON': 'son', 'SON': 'son',
   'MAI': 'mè', 'MAI': 'mè',
-  'PIN': 'pin',
+  'PIN': 'pin', 'MAN': 'man',
   'LI': 'li', 'ON': 'on',
   'SO': 'so', 'BA': 'ba', 'PA': 'pa', 'MA': 'ma',
   'LA': 'la', 'SA': 'sa', 'CA': 'ca', 'TA': 'ta',
@@ -1846,10 +1922,13 @@ function encourageFeedback() {
 // Dit la consigne d'une question : utilise l'audio enregistré (q.audioKey)
 // si disponible, sinon bascule sur la voix de synthèse.
 function direQ(q, delaiMs = 0) {
-  if (q.audioKey) {
-    return direAudio(q.audioKey, q.consigne, delaiMs, q.isEnglishSpeech || false);
-  }
-  return dire(q.consigne, delaiMs, q.isEnglishSpeech || false);
+  const id = partieId;
+  const p = q.audioKey
+    ? direAudio(q.audioKey, q.consigne, delaiMs, q.isEnglishSpeech || false)
+    : dire(q.consigne, delaiMs, q.isEnglishSpeech || false);
+  // « Écris le mot » : la mascotte dit ensuite le mot à écrire
+  if (!q.motDit) return p;
+  return p.then(() => (id === partieId && questions[qIdx] === q ? dire(q.motDit) : null));
 }
 
 function toggleMuteAudio() {
@@ -1893,7 +1972,9 @@ let userProgress = {
 let parentSettings = {
   speed: 0.82,
   pitch: 1.55,
-  difficulty: 'medium', // easy (2), medium (3), hard (4)
+  difficulty: 'auto', // 'auto' (niveau propre à chaque jeu) ou 1, 2, 3 (niveau imposé par les parents)
+  recompensesLibres: false, // true : dessin, course et mémoire ouverts sans ticket
+  age: null, // '3-4', '4-5' ou '5-6' : niveau de départ des jeux
   timerMinutes: 0, // 0 = infinite
   timerStartedAt: null,
   timerInterval: null
@@ -1925,8 +2006,176 @@ function loadProgressAndSettings() {
   if (savedSet) {
     try { parentSettings = JSON.parse(savedSet); } catch(e) {}
   }
-  
+  // Anciens réglages « easy / medium / hard » (nombre de vignettes) : on passe en niveau automatique
+  if (![1, 2, 3, 'auto'].includes(parentSettings.difficulty)) parentSettings.difficulty = 'auto';
+  if (!userProgress.niveaux) userProgress.niveaux = {};
+  if (!userProgress.partiesDifficiles) userProgress.partiesDifficiles = {};
+  if (typeof userProgress.tickets !== 'number') userProgress.tickets = 0;
+
   updateStickerBadgeCount();
+}
+
+/* ══════════ NIVEAUX ET RÉCOMPENSES ══════════
+   Chaque jeu a son niveau (1 Petit, 2 Moyen, 3 Grand), sauf si les parents en imposent un.
+   Valider un niveau (8 réponses sur 10 du premier coup) fait monter d'un niveau
+   et rapporte un ticket ; un ticket ouvre une activité récompense. */
+const RECOMPENSES = ['memory', 'tableau', 'course'];
+const NIVEAUX_NOMS = { 1: 'Petit', 2: 'Moyen', 3: 'Grand' };
+
+// Âge de l'enfant (réglé par les parents) : niveau de départ de chaque jeu
+const AGES = { '3-4': 1, '4-5': 2, '5-6': 3 };
+function niveauDeDepart() {
+  return AGES[parentSettings.age] || 1;
+}
+
+function niveauDuJeu(mod) {
+  const impose = parentSettings.difficulty;
+  if (impose === 1 || impose === 2 || impose === 3) return impose;
+  return (userProgress.niveaux && userProgress.niveaux[mod]) || niveauDeDepart();
+}
+
+function niveauLePlusHaut() {
+  const impose = parentSettings.difficulty;
+  if (impose === 1 || impose === 2 || impose === 3) return impose;
+  return Math.max(niveauDeDepart(), ...Object.values(userProgress.niveaux || {}));
+}
+
+// Changer l'âge remet chaque jeu au niveau de départ de cet âge
+function setAge(age, btn) {
+  playSynthSound('pop');
+  parentSettings.age = age;
+  saveSettings();
+  userProgress.niveaux = {};
+  userProgress.partiesDifficiles = {};
+  saveProgress();
+  majAccueilNiveaux();
+  surlignerBoutons('.age-btn', btn);
+}
+
+function surlignerBoutons(selecteur, actif) {
+  document.querySelectorAll(selecteur).forEach(b => {
+    const on = b === actif;
+    b.classList.toggle('bg-amber-400', on); b.classList.toggle('text-indigo-950', on); b.classList.toggle('border-amber-600', on);
+    b.classList.toggle('bg-slate-800', !on); b.classList.toggle('text-white', !on); b.classList.toggle('border-slate-950', !on);
+  });
+}
+
+function recompenseOuverte() {
+  return parentSettings.recompensesLibres || userProgress.tickets > 0;
+}
+
+// Fin d'une partie d'un jeu d'apprentissage : monte ou descend le niveau.
+// Renvoie { valide, monte, niveau }.
+function bilanNiveau(mod, premiers, bonnes, total) {
+  const niveau = niveauDuJeu(mod);
+  const auto = parentSettings.difficulty === 'auto';
+  const valide = total > 0 && premiers >= Math.ceil(total * 0.8);
+  let monte = false;
+  if (valide) {
+    userProgress.partiesDifficiles[mod] = 0;
+    if (auto && niveau < 3) { userProgress.niveaux[mod] = niveau + 1; monte = true; }
+    userProgress.tickets = (userProgress.tickets || 0) + 1;
+  } else if (bonnes < Math.ceil(total * 0.5)) {
+    const n = (userProgress.partiesDifficiles[mod] || 0) + 1;
+    userProgress.partiesDifficiles[mod] = n;
+    if (auto && n >= 2 && niveau > 1) {
+      userProgress.niveaux[mod] = niveau - 1;
+      userProgress.partiesDifficiles[mod] = 0;
+    }
+  } else {
+    userProgress.partiesDifficiles[mod] = 0;
+  }
+  saveProgress();
+  return { valide, monte, niveau: niveauDuJeu(mod) };
+}
+
+// Accueil : étoiles de niveau sur chaque jeu, cadenas ou ticket sur les récompenses
+function majAccueilNiveaux() {
+  document.querySelectorAll('#page-home .mod-btn').forEach(btn => {
+    const mod = btn.dataset.mod;
+    let badge = btn.querySelector('.badge-niveau, .badge-jeton');
+    if (badge) badge.remove();
+    badge = document.createElement('span');
+    if (RECOMPENSES.includes(mod)) {
+      const ouverte = recompenseOuverte();
+      btn.classList.toggle('recompense-fermee', !ouverte);
+      if (ouverte && !parentSettings.recompensesLibres) {
+        badge.className = 'badge-jeton';
+        badge.textContent = '🎟️ ' + userProgress.tickets;
+        btn.appendChild(badge);
+      }
+    } else {
+      const n = niveauDuJeu(mod);
+      badge.className = 'badge-niveau';
+      badge.title = 'Niveau ' + n + ' · ' + NIVEAUX_NOMS[n];
+      badge.textContent = '★'.repeat(n) + '☆'.repeat(3 - n);
+      btn.appendChild(badge);
+    }
+  });
+}
+
+function basculerRecompensesLibres(libre) {
+  parentSettings.recompensesLibres = !!libre;
+  saveSettings();
+  majAccueilNiveaux();
+}
+
+/* ══════════ LE DÉ : choisit un jeu, de préférence peu joué ou mal réussi ══════════ */
+let deEnCours = false;
+
+function poidsPourLeDe(mod) {
+  const jeu = suiviJeux.jeux[mod];
+  const parties = jeu ? jeu.parties : 0;
+  const taux = jeu ? tauxReussite(jeu) : null;
+  let poids = 1 + 4 / (1 + parties);                 // peu joué : plus de chances
+  poids += taux === null ? 2 : (100 - taux) / 20;    // mal réussi : plus de chances
+  if (mod === currentMod) poids *= 0.3;              // évite de retomber sur le jeu qu'il vient de faire
+  return poids;
+}
+
+function lancerDe() {
+  if (deEnCours) return;
+  const masques = parentSettings.jeuxMasques || [];
+  const jeux = Object.keys(MOD_LABELS).filter(m => !RECOMPENSES.includes(m) && !masques.includes(m));
+  if (!jeux.length) return;
+  deEnCours = true;
+  initAudio();
+  stopVoix();
+
+  const poids = jeux.map(poidsPourLeDe);
+  let tirage = Math.random() * poids.reduce((a, b) => a + b, 0);
+  let choix = jeux[jeux.length - 1];
+  for (let i = 0; i < jeux.length; i++) { tirage -= poids[i]; if (tirage <= 0) { choix = jeux[i]; break; } }
+
+  const overlay = document.getElementById('de-overlay');
+  const face = document.getElementById('de-face');
+  const txt = document.getElementById('de-txt');
+  const icone = mod => (MOD_LABELS[mod] || '🎲').split(' ')[0];
+  overlay.classList.add('on');
+  face.className = 'roule';
+  txt.textContent = 'Le dé roule…';
+  playSynthSound('pop');
+  direAudio('de_lance', 'Le dé roule ! Voyons quel jeu il choisit pour toi !');
+
+  let tours = 0;
+  const roulement = setInterval(() => {
+    face.textContent = icone(jeux[Math.floor(Math.random() * jeux.length)]);
+    if (++tours % 3 === 0) playSynthSound('pop');
+  }, 110);
+
+  setTimeout(() => {
+    clearInterval(roulement);
+    face.className = 'pose';
+    face.textContent = icone(choix);
+    txt.textContent = (MOD_LABELS[choix] || choix).split(' ').slice(1).join(' ');
+    playSynthSound('sparkle');
+    stopVoix();
+    direAudio('de_choisi', "Le dé a choisi ce jeu pour toi ! C'est parti !").then(() => {
+      overlay.classList.remove('on');
+      deEnCours = false;
+      if (document.getElementById('page-home').classList.contains('on')) lancerModule(choix);
+    });
+  }, 2200);
 }
 
 function saveProgress() {
@@ -2367,7 +2616,7 @@ function afficherListeJeuxParents() {
       : 'Pas encore joué';
     return `<div class="rounded-2xl p-3 border ${visible ? 'bg-slate-950/50 border-white/5' : 'bg-slate-950/20 border-white/5 opacity-60'}">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-sm font-black text-white">${MOD_LABELS[mod]}</span>
+        <span class="text-sm font-black text-white">${MOD_LABELS[mod]}${RECOMPENSES.includes(mod) ? ' <span class="text-[10px] text-emerald-300">· récompense</span>' : ` <span class="text-[10px] text-amber-300">· niveau ${niveauDuJeu(mod)} (${NIVEAUX_NOMS[niveauDuJeu(mod)]})</span>`}</span>
         <button onclick="basculerJeuMasque('${mod}')" class="shrink-0 rounded-full px-3 py-1 text-[11px] font-extrabold cursor-pointer ${visible ? 'bg-emerald-500 text-white' : 'bg-slate-700 text-white/70'}">${visible ? '👁 Visible' : '🚫 Masqué'}</button>
       </div>
       <p class="text-[11px] text-white/60" style="margin-top:4px">${detail}</p>
@@ -2413,7 +2662,9 @@ function stopPlayTimer() {
 }
 
 function triggerBedtimeLock() {
-  stopVoix();
+  nouvellePartie();   // la partie en cours s'arrête vraiment (plus de voix derrière l'écran de pause)
+  course.enJeu = false;
+  cancelAnimationFrame(course.raf);
   stopPlayTimer();
   updateMascotRendering('bedtime-mascot-slot', userProgress.activeMascot, 'neutral', 96);
   document.getElementById('bedtime-screen').classList.remove('hidden');
@@ -2764,8 +3015,11 @@ function openParentsDashboard() {
 
   // highlight difficulty status
   const diffBtns = document.querySelectorAll('.diff-btn');
+  const caseLibres = document.getElementById('recompenses-libres');
+  if (caseLibres) caseLibres.checked = !!parentSettings.recompensesLibres;
+  surlignerBoutons('.age-btn', document.querySelector(`.age-btn[data-age="${parentSettings.age}"]`));
   diffBtns.forEach(btn => {
-    const val = btn.getAttribute('onclick').includes(parentSettings.difficulty);
+    const val = btn.dataset.niveau === String(parentSettings.difficulty);
     if (val) {
       btn.className = "diff-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-amber-400 text-indigo-950 border-amber-600 cursor-pointer";
     } else {
@@ -2804,7 +3058,8 @@ function setDifficulty(level, btn) {
   playSynthSound('pop');
   parentSettings.difficulty = level;
   saveSettings();
-  
+  majAccueilNiveaux();
+
   const diffBtns = document.querySelectorAll('.diff-btn');
   diffBtns.forEach(b => b.className = "diff-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-slate-800 text-white border-slate-950 cursor-pointer");
   btn.className = "diff-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-amber-400 text-indigo-950 border-amber-600 cursor-pointer";
@@ -2832,10 +3087,14 @@ function adjustTtsParams() {
 }
 
 function resetChildProgress() {
-  if (confirm("Voulez-vous vraiment effacer l'album d'autocollants et le suivi des jeux ?")) {
+  if (confirm("Voulez-vous vraiment effacer l'album d'autocollants, les niveaux et le suivi des jeux ?")) {
     playSynthSound('error');
     userProgress.unlockedStickers = ['vivi'];
+    userProgress.niveaux = {};
+    userProgress.partiesDifficiles = {};
+    userProgress.tickets = 0;
     saveProgress();
+    majAccueilNiveaux();
     suiviJeux = { jours: {}, jeux: {} };
     sauverSuivi();
     closeParentsDashboard();
@@ -3170,9 +3429,78 @@ function pick(arr, n) {
   return shuffle(arr).slice(0, n);
 }
 
+/* ── Mauvaises réponses selon le niveau ──
+   Niveau 1 : très différentes de la bonne réponse (un chat, une voiture, une pomme).
+   Niveau 2 : au hasard.
+   Niveau 3 : qui ressemblent à la bonne réponse (b et d, 6 et 9, rose et violet). */
+let nivQ = 1;
+function autresChoix(bonne, candidats, n, ressemblance, mode = nivQ) {
+  const liste = shuffle(candidats.filter(c => c !== bonne));
+  if (!ressemblance || mode === 2) return liste.slice(0, n);
+  // shuffle avant le tri : à ressemblance égale, l'ordre reste au hasard
+  return liste.map(c => ({ c, s: ressemblance(bonne, c) }))
+    .sort((a, b) => mode === 3 ? b.s - a.s : a.s - b.s)
+    .slice(0, n).map(x => x.c);
+}
+const parGroupes = groupes => (a, b) => groupes.filter(g => g.includes(a) && g.includes(b)).length;
+const GROUPES_MAJUSCULES = [['E','F'],['O','Q','C','G'],['P','R','B','D'],['M','N','W'],['V','U','Y'],['I','L','T','J'],['K','X'],['S','Z']];
+const GROUPES_MINUSCULES = [['b','d','p','q'],['m','n','u','h'],['i','j','l','t'],['v','w','y'],['a','o','e','c'],['f','t'],['g','q','p'],['s','z']];
+const GROUPES_COULEURS = [['rouge','rose','orange','violet'],['bleu','turquoise','violet'],['jaune','orange'],['vert','turquoise'],['marron','orange','noir'],['gris','noir','blanc']];
+const GROUPES_FORMES = [['carré','rectangle','losange'],['cercle','ovale'],['triangle','losange'],['étoile','cœur']];
+const GROUPES_ANIMAUX = [['chat','chien','lapin','lion'],['vache','cheval','mouton','cochon'],['lion','ours','éléphant'],['canard','poule']];
+// Mots qui se ressemblent : même début, même fin
+function ressemblanceMots(a, b) {
+  a = String(a).toLowerCase(); b = String(b).toLowerCase();
+  let s = 0;
+  while (s < a.length && a[s] === b[s]) s++;
+  return s * 2 + (a.slice(-1) === b.slice(-1) ? 1 : 0) + (a.slice(-2) === b.slice(-2) ? 1 : 0);
+}
+function ressemblanceNombres(a, b) {
+  const miroir = (a === 6 && b === 9) || (a === 9 && b === 6) || (a === 12 && b === 21);
+  return -Math.abs(a - b) + (miroir ? 4 : 0) + (a > 10 && b > 10 && a % 10 === b % 10 ? 1 : 0);
+}
+
+const NOMBRES_MOTS = ['', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix',
+  'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize', 'dix-sept', 'dix-huit', 'dix-neuf', 'vingt'];
+// Niveau 3 : à quelle couleur / à quelle forme ressemble cette image ?
+const OBJETS_COULEUR = [
+  {e:'🍌',c:'jaune'},{e:'🍓',c:'rouge'},{e:'🥕',c:'orange'},{e:'🐸',c:'vert'},{e:'🐘',c:'gris'},
+  {e:'🍫',c:'marron'},{e:'🐷',c:'rose'},{e:'🍆',c:'violet'},{e:'🐳',c:'bleu'},{e:'🌻',c:'jaune'},{e:'🥦',c:'vert'},
+];
+const OBJETS_FORME = [
+  {e:'⚽',f:'cercle'},{e:'🍪',f:'cercle'},{e:'🎲',f:'carré'},{e:'🧇',f:'carré'},{e:'📺',f:'rectangle'},
+  {e:'🚪',f:'rectangle'},{e:'🍕',f:'triangle'},{e:'⛺',f:'triangle'},{e:'🪁',f:'losange'},{e:'🥚',f:'ovale'},{e:'🏉',f:'ovale'},
+];
+// Niveau 3 : écrire un mot avec des lettres à toucher dans l'ordre (mots déjà enregistrés en voix)
+const MOTS_A_ECRIRE = [
+  {m:'LION',e:'🦁',dit:'lion'},{m:'CHAT',e:'🐱',dit:'chat'},{m:'OURS',e:'🐻',dit:'ours'},{m:'LAPIN',e:'🐰',dit:'lapin'},
+  {m:'VACHE',e:'🐄',dit:'vache'},{m:'POULE',e:'🐓',dit:'poule'},{m:'POMME',e:'🍎',dit:'pomme'},{m:'PAIN',e:'🍞',dit:'pain'},
+];
+const grandTexte = t => `<div class="text-6xl md:text-8xl font-extrabold text-amber-300 drop-shadow-lg tracking-widest select-none">${t}</div>`;
+const grandEmoji = e => `<div class="text-7xl md:text-8xl drop-shadow-lg select-none">${e}</div>`;
+
+// Question « range dans l'ordre » : l'enfant touche les tuiles une à une
+function questionOrdre(consigne, audioKey, ordre, visuel, dit) {
+  return {
+    consigne, audioKey, type: 'ordre', visuel, motDit: dit || null,
+    ordre: ordre.map(String),
+    correct: dit || ordre.join(' '),
+    choix: shuffle(ordre.map((v, i) => ({ val: String(v), label: String(v), i }))),
+  };
+}
+
+// Mélange les questions de base et les questions spéciales du niveau (10 en tout)
+function composerPartie(base, speciaux) {
+  return shuffle([...shuffle(base).slice(0, Math.max(0, 10 - speciaux.length)), ...speciaux]);
+}
+
 function buildQ(mod) {
-  const qs = [];
-  
+  let qs = [];
+  let partieComposee = false;
+  const niv = niveauDuJeu(mod);
+  nivQ = niv;
+  const nbFaux = niv === 3 ? 3 : 2;   // 3 choix aux niveaux 1 et 2, 4 au niveau 3
+
   if (mod === 'alphabet') {
     // Table de prononciation des lettres isolées pour le TTS français
     const PRONONC_LETTRES = {
@@ -3181,19 +3509,26 @@ function buildQ(mod) {
       'N':'enne','O':'o','P':'pé','Q':'cu','R':'erre','S':'esse',
       'T':'té','U':'u','V':'vé','W':'double vé','X':'ixe','Y':'i grec','Z':'zède'
     };
+    // Niveau 1 : majuscules ; niveaux 2 et 3 : minuscules
+    const minus = niv >= 2;
+    const ecrite = l => minus ? l.toLowerCase() : l;
+    const lettres = ALPHA.map(a => a.l);
+    const simLettre = (a, b) => minus
+      ? parGroupes(GROUPES_MINUSCULES)(a.toLowerCase(), b.toLowerCase())
+      : parGroupes(GROUPES_MAJUSCULES)(a, b);
+    const carteLettre = l => ({ val: l, label: ecrite(l), speak: PRONONC_LETTRES[l] || l.toLowerCase() });
+    const base = [];
     shuffle(ALPHA).slice(0, 8).forEach(it => {
-      const d = pick(ALPHA.filter(a => a.l !== it.l), 3);
-      qs.push({
+      base.push({
         consigne: `Clique sur la lettre qui commence le mot ${it.speak || it.mot} !`,
         consigneDisplay: `Clique sur la lettre qui commence le mot ${it.mot} !`,
         audioKey: `alpha_q1_${it.l}`,
         correct: it.l,
         type: 'text',
-        choix: shuffle([it, ...d]).map(x => ({ val: x.l, label: x.l, speak: PRONONC_LETTRES[x.l] || x.l.toLowerCase() }))
+        choix: shuffle([it.l, ...autresChoix(it.l, lettres, nbFaux, simLettre)]).map(carteLettre)
       });
-      
-      const d2 = pick(ALPHA.filter(a => a.l !== it.l), 3);
-      qs.push({
+      const d2 = autresChoix(it, ALPHA, nbFaux, (a, b) => simLettre(a.l, b.l) * 2 + ressemblanceMots(a.mot, b.mot));
+      base.push({
         consigne: `Quelle image commence par la lettre ${it.l} ?`,
         audioKey: `alpha_q2_${it.l}`,
         correct: it.mot,
@@ -3201,112 +3536,249 @@ function buildQ(mod) {
         choix: shuffle([it, ...d2]).map(x => ({ val: x.mot, label: x.mot, emoji: x.e, speak: x.speak || x.mot }))
       });
     });
-  }
-  
-  if (mod === 'chiffres') {
-    shuffle(NUMS).forEach(it => {
-      const d = pick(NUMS.filter(n => n.n !== it.n), 3);
-      qs.push({
-        consigne: `Clique sur le chiffre ${it.w} !`,
-        audioKey: `chiffres_q1_${it.n}`,
-        correct: String(it.n),
-        type: 'text',
-        choix: shuffle([it, ...d]).map(x => ({ val: String(x.n), label: String(x.n), speak: x.w }))
+    const speciaux = [];
+    if (niv >= 2) {
+      // La grande lettre est montrée, l'enfant trouve la petite
+      pick(ALPHA, niv === 2 ? 4 : 2).forEach(it => speciaux.push({
+        consigne: 'Trouve la petite lettre qui va avec cette grande lettre !',
+        audioKey: 'alpha_minuscule',
+        correct: it.l, type: 'text', visuel: grandTexte(it.l),
+        choix: shuffle([it.l, ...autresChoix(it.l, lettres, nbFaux, simLettre)]).map(l => ({ ...carteLettre(l), label: l.toLowerCase() }))
+      }));
+    }
+    if (niv === 3) {
+      // L'ordre de l'alphabet : la lettre qui suit, et ranger 4 lettres
+      pick(lettres.slice(2), 2).forEach(l => {
+        const i = lettres.indexOf(l);
+        speciaux.push({
+          consigne: 'Quelle lettre vient ensuite ?', audioKey: 'alpha_suite',
+          correct: l, type: 'text', visuel: grandTexte(lettres.slice(i - 2, i).join(' ') + ' ?'),
+          choix: shuffle([l, ...autresChoix(l, lettres, nbFaux, (a, b) => -Math.abs(lettres.indexOf(a) - lettres.indexOf(b)))]).map(carteLettre)
+        });
       });
-      const dots = '●'.repeat(it.n);
-      const d2 = pick(NUMS.filter(n => n.n !== it.n), 3);
-      qs.push({
-        consigne: `Compte les points : ${dots} — Combien y en a-t-il ?`,
-        audioKey: 'chiffres_compte_points',
-        correct: String(it.n),
+      const debut = Math.floor(Math.random() * (lettres.length - 4));
+      speciaux.push(questionOrdre("Range les lettres dans l'ordre de l'alphabet !", 'alpha_ranger', lettres.slice(debut, debut + 4)));
+    }
+    qs = composerPartie(base, speciaux);
+    partieComposee = true;
+  }
+
+  if (mod === 'chiffres') {
+    // Niveau 1 : de 1 à 5 ; niveau 2 : de 1 à 10 ; niveau 3 : de 1 à 20 et petites additions
+    const max = niv === 1 ? 5 : niv === 2 ? 10 : 20;
+    const nombres = Array.from({ length: max }, (_, i) => i + 1);
+    const carte = n => ({ val: String(n), label: String(n), speak: NOMBRES_MOTS[n] });
+    const base = [];
+    shuffle(nombres).slice(0, 8).forEach(n => {
+      base.push({
+        consigne: n > 10 ? `Clique sur le nombre ${NOMBRES_MOTS[n]} !` : `Clique sur le chiffre ${NOMBRES_MOTS[n]} !`,
+        audioKey: `chiffres_q1_${n}`,
+        correct: String(n),
         type: 'text',
-        choix: shuffle([it, ...d2]).map(x => ({ val: String(x.n), label: String(x.n), speak: x.w }))
+        choix: shuffle([n, ...autresChoix(n, nombres, nbFaux, ressemblanceNombres)]).map(carte)
       });
     });
+    // Compter des points : jamais plus de 10
+    const aCompter = nombres.filter(n => n <= 10);
+    shuffle(aCompter).slice(0, 6).forEach(n => {
+      base.push({
+        consigne: `Compte les points : ${'●'.repeat(n)} — Combien y en a-t-il ?`,
+        audioKey: 'chiffres_compte_points',
+        correct: String(n),
+        type: 'text',
+        choix: shuffle([n, ...autresChoix(n, aCompter, nbFaux, ressemblanceNombres)]).map(carte)
+      });
+    });
+    const speciaux = [];
+    if (niv === 3) {
+      for (let k = 0; k < 2; k++) {
+        const a = 1 + Math.floor(Math.random() * 5), b = 1 + Math.floor(Math.random() * 5), s = a + b;
+        speciaux.push({
+          consigne: 'Combien ça fait en tout ? Compte tous les points !', audioKey: 'chiffres_addition',
+          correct: String(s), type: 'text',
+          visuel: `<div class="flex flex-col items-center gap-1 select-none">
+            <div class="text-3xl md:text-4xl text-amber-300 tracking-widest">${'●'.repeat(a)} <span class="text-white">+</span> ${'●'.repeat(b)}</div>
+            <div class="text-4xl md:text-5xl font-extrabold text-white">${a} + ${b} = ?</div></div>`,
+          choix: shuffle([s, ...autresChoix(s, [2,3,4,5,6,7,8,9,10], nbFaux, ressemblanceNombres)]).map(carte)
+        });
+      }
+      speciaux.push(questionOrdre('Range les nombres du plus petit au plus grand !', 'chiffres_ranger',
+        pick(nombres, 4).sort((x, y) => x - y)));
+    }
+    qs = composerPartie(base, speciaux);
+    partieComposee = true;
   }
 
   if (mod === 'couleurs') {
     // "la couleur" est féminin : violet/blanc/noir/gris doivent s'accorder
     // pour correspondre aux voix enregistrées (violette/blanche/noire/grise).
     const COULEUR_FEM = { violet: 'violette', blanc: 'blanche', noir: 'noire', gris: 'grise' };
-    shuffle(COULEURS).forEach(c => {
-      const d = pick(COULEURS.filter(x => x.nom !== c.nom), 3);
+    const SIMPLES = ['rouge', 'bleu', 'jaune', 'vert', 'orange', 'rose'];
+    const palette = niv === 1 ? COULEURS.filter(c => SIMPLES.includes(c.nom)) : COULEURS;
+    const sim = (a, b) => parGroupes(GROUPES_COULEURS)(a.nom, b.nom);
+    const carte = x => ({ val: x.nom, label: x.nom, hex: x.hex, tc: x.tc, speak: x.nom });
+    // Niveau 1 : 6 couleurs, certaines reviennent (8 questions)
+    const tirage = niv === 1 ? [...shuffle(palette), ...shuffle(palette)].slice(0, 8) : shuffle(palette);
+    const base = tirage.map(c => {
       const accord = COULEUR_FEM[c.nom] || c.nom;
-      qs.push({
+      return {
         consigne: `Clique sur la couleur ${accord} !`,
         audioKey: `couleurs_q1_${accord}`,
         correct: c.nom,
         type: 'color',
         // Les réponses sont dites comme écrites sur la carte (voix enregistrées couleur_*.mp3)
-        choix: shuffle([c, ...d]).map(x => ({ val: x.nom, label: x.nom, hex: x.hex, tc: x.tc, speak: x.nom }))
-      });
+        choix: shuffle([c, ...autresChoix(c, palette, nbFaux, sim)]).map(carte)
+      };
     });
+    const speciaux = [];
+    if (niv === 3) {
+      pick(OBJETS_COULEUR, 3).forEach(o => {
+        const c = COULEURS.find(x => x.nom === o.c);
+        // Ici les autres couleurs restent bien différentes : la banane n'est pas « un peu orange »
+        speciaux.push({
+          consigne: 'De quelle couleur est cette image ?', audioKey: 'couleurs_objet',
+          correct: c.nom, type: 'color', visuel: grandEmoji(o.e),
+          choix: shuffle([c, ...autresChoix(c, COULEURS, nbFaux, sim, 1)]).map(carte)
+        });
+      });
+    }
+    qs = niv === 1 ? base : composerPartie(base, speciaux);
+    partieComposee = true;
   }
 
   if (mod === 'formes') {
-    shuffle(FORMES).forEach(f => {
-      const d = pick(FORMES.filter(x => x.nom !== f.nom), 3);
-      const nomKey = f.nom.replace(/œ/gi, 'oe').replace(/æ/gi, 'ae').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z]/gi,'').toLowerCase();
-      qs.push({
+    const SIMPLES = ['cercle', 'carré', 'triangle', 'étoile', 'cœur'];
+    const formes = niv === 1 ? FORMES.filter(f => SIMPLES.includes(f.nom)) : FORMES;
+    const sim = (a, b) => parGroupes(GROUPES_FORMES)(a.nom, b.nom);
+    const carte = x => ({ val: x.nom, label: x.nom, svg: x.svg, col: x.col, speak: x.nom });
+    // Niveau 1 : peu de formes, chacune revient deux fois
+    const tirage = niv === 1 ? [...shuffle(formes), ...shuffle(formes)].slice(0, 8) : shuffle(formes);
+    const base = tirage.map(f => {
+      const nomKey = f.nom.replace(/œ/gi, 'oe').replace(/æ/gi, 'ae').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/gi,'').toLowerCase();
+      return {
         consigne: `Clique sur le ${f.nom} !`,
         audioKey: `formes_q1_${nomKey}`,
         correct: f.nom,
         type: 'shape',
-        choix: shuffle([f, ...d]).map(x => ({ val: x.nom, label: x.nom, svg: x.svg, col: x.col, speak: x.nom }))
-      });
+        choix: shuffle([f, ...autresChoix(f, formes, nbFaux, sim)]).map(carte)
+      };
     });
+    const speciaux = [];
+    if (niv === 3) {
+      pick(OBJETS_FORME, 3).forEach(o => {
+        const f = FORMES.find(x => x.nom === o.f);
+        speciaux.push({
+          consigne: 'À quelle forme ressemble cette image ?', audioKey: 'formes_objet',
+          correct: f.nom, type: 'shape', visuel: grandEmoji(o.e),
+          choix: shuffle([f, ...autresChoix(f, FORMES, nbFaux, sim, 1)]).map(carte)
+        });
+      });
+    }
+    // On garde l'ordre du niveau 1 (pas deux fois la même forme d'affilée)
+    qs = niv === 1 ? base : composerPartie(base, speciaux);
+    partieComposee = true;
   }
 
   if (mod === 'animaux') {
+    const cle = nom => nom.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/gi,'').toLowerCase();
+    const simNom = (a, b) => parGroupes(GROUPES_ANIMAUX)(a.nom, b.nom);
+    const devinettes = [], bebes = [], mamans = [];
     shuffle(ANIMAUX).forEach(a => {
-      const d1 = pick(ANIMAUX.filter(x => x.nom !== a.nom), 3);
-      const nomKey = a.nom.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z]/gi,'').toLowerCase();
-      qs.push({
+      devinettes.push({
         consigne: `Quel est cet animal ? Indice : ${a.hint}`,
         consigneDisplay: `Quel est cet animal ? Indice : ${a.hint}`,
         audioKey: null,
         correct: a.nom,
         type: 'emoji',
-        choix: shuffle([a, ...d1]).map(x => ({ val: x.nom, label: x.nom, emoji: x.e, speak: x.nom }))
+        choix: shuffle([a, ...autresChoix(a, ANIMAUX, nbFaux, simNom)]).map(x => ({ val: x.nom, label: x.nom, emoji: x.e, speak: x.nom }))
       });
-      const d2 = pick(ANIMAUX.filter(x => x.nom !== a.nom), 3);
-      const article = a.nom.startsWith('é') || a.nom.startsWith('o') || a.nom.startsWith('a') || a.nom.startsWith('i') || a.nom.startsWith('u') ? "de l'" : "du ";
-      qs.push({
+      const article = /^[éeoaiu]/.test(a.nom) ? "de l'" : "du ";
+      bebes.push({
         consigne: `Comment s'appelle le bébé ${article}${a.nom} ?`,
-        audioKey: `animaux_bebe_${nomKey}`,
+        audioKey: `animaux_bebe_${cle(a.nom)}`,
         correct: a.bebe,
         type: 'emoji',
-        choix: shuffle([a, ...d2]).map(x => ({ val: x.bebe, label: x.bebe, emoji: x.eb, speak: x.bebe }))
+        choix: shuffle([a, ...autresChoix(a, ANIMAUX, nbFaux, (x, y) => ressemblanceMots(x.bebe, y.bebe))])
+          .map(x => ({ val: x.bebe, label: x.bebe, emoji: x.eb, speak: x.bebe }))
+      });
+      // Niveau 3 : dans l'autre sens, de qui est-ce le bébé ?
+      const leBebe = /^[éeoaiu]/.test(a.bebe) ? `L'${a.bebe}` : `Le ${a.bebe}`;
+      mamans.push({
+        consigne: `${leBebe}, c'est le bébé de quel animal ?`,
+        audioKey: `animaux_maman_${cle(a.nom)}`,
+        correct: a.nom,
+        type: 'emoji',
+        visuel: grandEmoji(a.eb),
+        choix: shuffle([a, ...autresChoix(a, ANIMAUX, nbFaux, simNom)]).map(x => ({ val: x.nom, label: x.nom, emoji: x.e, speak: x.nom }))
       });
     });
+    // Niveau 1 : devinettes ; niveau 2 : devinettes et bébés ; niveau 3 : bébés dans les deux sens
+    if (niv === 1) qs = devinettes;
+    else if (niv === 2) qs = [...devinettes, ...bebes];
+    else qs = [...bebes, ...mamans, ...devinettes.slice(0, 2)];
   }
 
   if (mod === 'nourriture') {
-    shuffle(NOURRIT).forEach(f => {
-      const d = pick(NOURRIT.filter(x => x.nom !== f.nom), 3);
-      const nomKey = f.nom.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z]/gi,'').toLowerCase();
-      qs.push({
+    const SIMPLES = ['pomme', 'banane', 'fraise', 'carotte', 'pain', 'pizza', 'gâteau', 'glace'];
+    const aliments = niv === 1 ? NOURRIT.filter(f => SIMPLES.includes(f.nom)) : NOURRIT;
+    const sim = (a, b) => (a.cat === b.cat ? 2 : 0) + (ressemblanceMots(a.nom, b.nom) > 1 ? 1 : 0);
+    const base = shuffle(aliments).map(f => {
+      const nomKey = f.nom.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/gi,'').toLowerCase();
+      return {
         consigne: `Clique sur ${f.nom} !`,
         audioKey: `nourr_q1_${nomKey}`,
         correct: f.nom,
         type: 'emoji',
-        choix: shuffle([f, ...d]).map(x => ({ val: x.nom, label: x.nom, emoji: x.e, speak: x.nom }))
-      });
+        choix: shuffle([f, ...autresChoix(f, aliments, nbFaux, sim)]).map(x => ({ val: x.nom, label: x.nom, emoji: x.e, speak: x.nom }))
+      };
     });
+    const speciaux = [];
+    if (niv === 3) {
+      // Fruit ou légume ? (sans la tomate, qui est un fruit... qu'on mange comme un légume)
+      pick(NOURRIT.filter(f => (f.cat === 'fruit' || f.cat === 'légume') && f.nom !== 'tomate'), 3).forEach(f => {
+        speciaux.push({
+          consigne: 'Est-ce un fruit ou un légume ?', audioKey: 'nourr_famille',
+          correct: f.cat, type: 'text', visuel: grandEmoji(f.e),
+          choix: shuffle([{ val: 'fruit', label: 'Fruit', speak: 'fruit' }, { val: 'légume', label: 'Légume', speak: 'légume' }])
+        });
+      });
+    }
+    qs = composerPartie(base, speciaux);
+    partieComposee = true;
   }
 
   if (mod === 'lecture') {
-    shuffle(MOTS).forEach(m => {
-      const d = pick(MOTS.filter(x => x.mot !== m.mot).map(x => x.syl[0]), 3);
-      const motKey = m.mot.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z]/gi,'').toLowerCase();
-      qs.push({
-        consigne: `Quelle est la première syllabe du mot ${m.mot} ?`,
-        audioKey: `lect_q1_${motKey}`,
-        correct: m.syl[0],
-        type: 'text',
-        choix: shuffle([m.syl[0], ...d]).map(s => ({ val: s, label: s, speak: syllabesToSpeech(s) }))
+    // Niveau 1 : mots aux syllabes simples ; niveau 3 : aussi la dernière syllabe et écrire un mot
+    const mots = niv === 1 ? MOTS.filter(m => !['MAISON', 'GÂTEAU'].includes(m.mot)) : MOTS;
+    const motKey = m => m.mot.normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z]/gi,'').toLowerCase();
+    const premieres = [...new Set(MOTS.map(x => x.syl[0]))];
+    const dernieres = [...new Set(MOTS.map(x => x.syl[x.syl.length - 1]))];
+    const carte = s => ({ val: s, label: s, speak: syllabesToSpeech(s) });
+    const base = shuffle(mots).map(m => ({
+      consigne: `Quelle est la première syllabe du mot ${m.mot} ?`,
+      audioKey: `lect_q1_${motKey(m)}`,
+      correct: m.syl[0],
+      type: 'text',
+      choix: shuffle([m.syl[0], ...autresChoix(m.syl[0], premieres, nbFaux, ressemblanceMots)]).map(carte)
+    }));
+    const speciaux = [];
+    if (niv === 3) {
+      pick(MOTS, 3).forEach(m => {
+        const fin = m.syl[m.syl.length - 1];
+        speciaux.push({
+          consigne: `Quelle est la dernière syllabe du mot ${m.mot} ?`,
+          audioKey: `lect_q2_${motKey(m)}`,
+          correct: fin, type: 'text',
+          choix: shuffle([fin, ...autresChoix(fin, [...new Set([...dernieres, ...premieres])], nbFaux, ressemblanceMots)]).map(carte)
+        });
       });
-    });
+      pick(MOTS_A_ECRIRE, 2).forEach(w => {
+        speciaux.push(questionOrdre('Écris le mot ! Touche les lettres dans le bon ordre.', 'lect_ecris', w.m.split(''),
+          `<div class="flex flex-col items-center select-none">${grandEmoji(w.e)}<div class="text-2xl md:text-3xl font-extrabold text-white/60 tracking-[0.3em] mt-1">${w.m}</div></div>`, w.dit));
+      });
+    }
+    qs = composerPartie(base, speciaux);
+    partieComposee = true;
   }
 
   if (mod === 'regles') {
@@ -3497,16 +3969,15 @@ function buildQ(mod) {
     });
   }
   
-  // apply difficulty slicing
-  // « Je m'habille » garde son ordre (vocabulaire puis histoire)
-  const finalQs = ['vetements', 'calendrier', 'heure'].includes(mod) ? qs : shuffle(qs).slice(0, 10);
-  
-  // filter choices size in each question based on difficulty settings
+  // « Je m'habille » garde son ordre (vocabulaire puis histoire) ; les jeux qui
+  // composent eux-mêmes leur partie (speciaux) sont déjà mélangés et coupés à 10
+  const finalQs = (['vetements', 'calendrier', 'heure'].includes(mod) || partieComposee) ? qs : shuffle(qs).slice(0, 10);
+
+  // Nombre de choix selon le niveau : 3 aux niveaux 1 et 2, 4 au niveau 3
+  const targetCount = niveauDuJeu(mod) === 3 ? 4 : 3;
   finalQs.forEach(q => {
-    let targetCount = 3; // medium default
-    if (parentSettings.difficulty === 'easy') targetCount = 2;
-    if (parentSettings.difficulty === 'hard') targetCount = 4;
-    
+    if (q.type === 'ordre') return;   // tuiles à ranger : on les garde toutes
+
     if (q.choix.length > targetCount) {
       // ensure correct answer is preserved
       const correctObj = q.choix.find(x => x.val === q.correct);
@@ -3541,14 +4012,39 @@ let questions = [];
 let qIdx = 0;
 let score = 0;
 let chancesRestantes = 2;
+let chancesMax = 2;     // 2 chances, 1 seule au niveau 3
 let locked = false;
 let enoncant = false;
 let currentMod = null;
+let scorePremier = 0;   // réponses trouvées du premier coup (pour valider le niveau)
+let enRetour = false;   // félicitation ou correction en cours : on n'accepte plus de clic
+// Numéro de la partie en cours. Chaque suite d'actions différée (voix, minuteries)
+// vérifie qu'elle appartient toujours à la partie affichée : sinon un jeu quitté
+// continuait « en fantôme » et se mélangeait au jeu suivant (blocages).
+let partieId = 0;
+
+function nouvellePartie() {
+  partieId++;
+  enoncant = false;
+  enRetour = false;
+  stopVoix();
+  return partieId;
+}
 
 function showPage(id) {
+  if (id === 'page-home') {
+    // Retour à l'accueil, quel que soit le chemin : la partie en cours est terminée
+    nouvellePartie();
+    course.enJeu = false;
+    cancelAnimationFrame(course.raf);
+    cleanMemoryLayout();
+    const ov = document.getElementById('overlay');
+    if (ov) ov.classList.add('hidden');
+    majAccueilNiveaux();
+  }
   document.querySelectorAll('.page').forEach(p => p.classList.remove('on'));
   document.getElementById(id).classList.add('on');
-  
+
   // special sub-canvas handling for creative mode
   if (id === 'page-draw') {
     initCreativeCanvas();
@@ -3560,7 +4056,8 @@ function showPage(id) {
 }
 
 function chancesHTML(n) {
-  return '❤️'.repeat(n) + '🖤'.repeat(2 - n);
+  n = Math.max(0, Math.min(chancesMax, n));   // jamais de nombre négatif : repeat(-1) faisait planter le jeu
+  return '❤️'.repeat(n) + '🖤'.repeat(chancesMax - n);
 }
 
 function bravoAlea() {
@@ -3571,11 +4068,28 @@ function bravoAlea() {
 /* ══════════ LAUNCH EDUCATIONAL LEVEL ══════════ */
 function lancerModule(mod) {
   initAudio();
+
+  // Activité récompense : il faut un ticket (sauf si les parents l'ont ouverte)
+  if (RECOMPENSES.includes(mod)) {
+    if (!recompenseOuverte()) {
+      playSynthSound('error');
+      const carte = document.querySelector(`#page-home .mod-btn[data-mod="${mod}"]`);
+      if (carte) { carte.classList.add('shake-card'); setTimeout(() => carte.classList.remove('shake-card'), 450); }
+      direAudio('recompense_fermee', "C'est une activité récompense ! Réussis bien un jeu pour la gagner !");
+      if (!document.getElementById('page-home').classList.contains('on')) showPage('page-home');
+      return;
+    }
+    if (!parentSettings.recompensesLibres) {
+      userProgress.tickets = Math.max(0, userProgress.tickets - 1);
+      saveProgress();
+    }
+  }
+
+  const id = nouvellePartie();
   currentMod = mod;
   noterLancement(mod);
   locked = false;
-  enoncant = false;
-  
+
   if (mod === 'tableau') {
     showPage('page-draw');
     return;
@@ -3591,51 +4105,65 @@ function lancerModule(mod) {
     return;
   }
   
+  // Après le jeu de mémoire, la grille des réponses a été remplacée : on la remet
+  if (!document.getElementById('game-answers-grid')) cleanMemoryLayout();
+  document.getElementById('overlay').classList.add('hidden');
+
   questions = buildQ(mod);
   qIdx = 0;
   score = 0;
+  scorePremier = 0;
+  chancesMax = 2;
   chancesRestantes = 2;
-  
-  document.getElementById('game-modname').textContent = MOD_LABELS[mod] || mod;
+
+  const niv = niveauDuJeu(mod);
+  document.getElementById('game-modname').textContent = `${MOD_LABELS[mod] || mod} · ${'★'.repeat(niv)}${'☆'.repeat(3 - niv)}`;
   document.getElementById('game-score').textContent = '⭐ 0';
   document.getElementById('game-chances').textContent = chancesHTML(chancesRestantes);
   document.getElementById('game-progress').style.width = '0%';
   
   showPage('page-game');
   updateMascotRendering('game-mascot-slot', userProgress.activeMascot, 'neutral', 80);
-  
-  setTimeout(afficherQ, 200);
+
+  setTimeout(() => { if (id === partieId) afficherQ(); }, 200);
 }
 
 /* ══════════ ANSWER SPEAK CARDS VOICEOVER ══════════ */
+let lectureId = 0;
+let consigneId = 0;   // la dernière consigne lancée (question ou « répète ») est la seule à débloquer les cartes
 async function enoncer(cards, choix) {
+  const id = partieId;
+  const lecture = ++lectureId;   // une nouvelle lecture remplace toujours l'ancienne
   enoncant = true;
+  const encore = () => enoncant && id === partieId && lecture === lectureId;
+  // Niveau 3 : les réponses sont lues mais ne s'illuminent plus
+  const illumine = niveauDuJeu(currentMod) < 3;
 
   // Petite intro audio "Écoute bien les choix..." avant l'énoncé des réponses
   if (cards.length > 1) {
     await direAudio('ecoute_choix', 'Écoute bien les choix...');
     await new Promise(r => setTimeout(r, 100));
   }
-  if (!enoncant) { enoncant = false; return; }
+  if (!encore()) return;
 
   for (let i = 0; i < cards.length; i++) {
-    if (!enoncant) {
+    if (!encore()) {
       // Nettoyer toutes les cartes si l'enfant a cliqué en cours de lecture
       cards.forEach(c => c.classList.remove('speaking', 'border-amber-400'));
-      updateMascotRendering('game-mascot-slot', userProgress.activeMascot, 'neutral', 80);
-      break;
+      if (id === partieId) updateMascotRendering('game-mascot-slot', userProgress.activeMascot, 'neutral', 80);
+      return;
     }
-    cards[i].classList.add('speaking', 'border-amber-400');
+    if (illumine) cards[i].classList.add('speaking', 'border-amber-400');
     updateMascotRendering('game-mascot-slot', userProgress.activeMascot, 'correct', 80);
-    
+
     await dire(choix[i].speak || choix[i].label, 0, choix[i].isEnglishOption || false);
     await new Promise(r => setTimeout(r, 150));
-    
+
     cards[i].classList.remove('speaking', 'border-amber-400');
-    updateMascotRendering('game-mascot-slot', userProgress.activeMascot, 'neutral', 80);
+    if (id === partieId) updateMascotRendering('game-mascot-slot', userProgress.activeMascot, 'neutral', 80);
     await new Promise(r => setTimeout(r, 120));
   }
-  enoncant = false;
+  if (lecture === lectureId) enoncant = false;
 }
 
 /* ══════════ RENDER QUESTION ══════════ */
@@ -3645,11 +4173,22 @@ function afficherQ() {
     return;
   }
   
+  const id = partieId;
   locked = true;
   enoncant = false;
-  updateMascotRendering('game-mascot-slot', userProgress.activeMascot, 'thinking', 80);
-  
+  enRetour = false;
+  // Deux chances PAR QUESTION (avant, elles n'étaient remises qu'en début de partie :
+  // après une question ratée, la suivante plantait à la première erreur)
   const q = questions[qIdx];
+  const niv = niveauDuJeu(currentMod);
+  // Niveau 3 : une seule chance (sauf pour ranger des tuiles dans l'ordre)
+  chancesMax = niv === 3 && q.type !== 'ordre' ? 1 : 2;
+  chancesRestantes = chancesMax;
+  if (q.type === 'ordre') q.place = 0;
+  updateMascotRendering('game-mascot-slot', userProgress.activeMascot, 'thinking', 80);
+
+  // Niveau 2 : image floutée ; niveau 3 : image cachée (montrée à la bonne réponse)
+  const classeImage = niv === 3 ? ' image-cachee' : niv === 2 ? ' image-floue' : '';
   document.getElementById('game-consigne').textContent = q.consigneDisplay || q.consigne;
   document.getElementById('game-score').textContent = '⭐ ' + score;
   document.getElementById('game-chances').textContent = chancesHTML(chancesRestantes);
@@ -3667,10 +4206,15 @@ function afficherQ() {
     bandeau.id = 'game-tenue';
     grid.parentNode.insertBefore(bandeau, grid);
   }
-  bandeau.style.marginBottom = (q.tenue || q.visuel) ? '16px' : '';
-  if (q.visuel) {
-    bandeau.className = 'flex justify-center mx-auto';
-    bandeau.innerHTML = q.visuel;
+  bandeau.style.marginBottom = (q.tenue || q.visuel || q.type === 'ordre') ? '16px' : '';
+  if (q.visuel || q.type === 'ordre') {
+    bandeau.className = 'flex flex-col items-center justify-center mx-auto';
+    // Ranger dans l'ordre : une case vide par tuile, remplie au fil des bonnes tuiles
+    const cases = q.type === 'ordre'
+      ? `<div id="ordre-cases" class="flex gap-2 justify-center mt-3">${q.ordre.map(() =>
+          '<div class="ordre-case w-11 h-14 md:w-16 md:h-20 rounded-xl border-2 border-dashed border-white/40 flex items-center justify-center text-2xl md:text-4xl font-extrabold text-white"></div>').join('')}</div>`
+      : '';
+    bandeau.innerHTML = (q.visuel || '') + cases;
   } else if (q.tenue) {
     bandeau.className = 'flex items-center justify-center gap-2 flex-wrap mx-auto mb-4 px-4 py-2 rounded-2xl bg-white/5 border border-white/10 max-w-md min-h-[56px] text-3xl md:text-4xl';
     bandeau.innerHTML = `<span title="Météo">${q.tenue.icone}</span><span class="text-white/30 text-xl">|</span>` +
@@ -3684,7 +4228,11 @@ function afficherQ() {
   // Centrage explicite : la remise à zéro générale des marges annule « mx-auto »
   grid.style.marginLeft = 'auto';
   grid.style.marginRight = 'auto';
-  if (cols === 2) {
+  grid.style.gridTemplateColumns = '';
+  if (q.type === 'ordre') {
+    grid.className = "answers-grid grid gap-3 max-w-3xl mx-auto";
+    grid.style.gridTemplateColumns = `repeat(${Math.min(cols, 6)}, minmax(0, 1fr))`;
+  } else if (cols === 2) {
     grid.className = "answers-grid grid grid-cols-2 gap-4 max-w-md mx-auto";
   } else if (cols === 3) {
     grid.className = "answers-grid grid grid-cols-3 gap-4 max-w-2xl mx-auto";
@@ -3697,8 +4245,9 @@ function afficherQ() {
     card.className = 'clay-card p-4 flex flex-col items-center justify-center cursor-pointer select-none disabled opacity-50 pointer-events-none min-h-[110px]';
     card.dataset.val = ch.val;
     
-    if (q.type === 'text') {
+    if (q.type === 'text' || q.type === 'ordre') {
       card.innerHTML = `<div class="text-white font-extrabold text-2xl md:text-4xl tracking-wide">${ch.label}</div>`;
+      if (q.type === 'ordre') card.classList.replace('min-h-[110px]', 'min-h-[80px]');
     } else if (q.type === 'color') {
       card.style.background = ch.hex;
       card.style.color = ch.tc || 'white';
@@ -3710,24 +4259,26 @@ function afficherQ() {
     } else if (q.type === 'shape') {
       const coloredSvg = ch.svg.replace('__COL__', ch.col);
       card.innerHTML = `
-        <svg viewBox="0 0 100 100" class="w-14 h-14 md:w-20 md:h-20 drop-shadow-md select-none pointer-events-none">${coloredSvg}</svg>
-        <div class="text-white/80 font-bold text-xs md:text-sm mt-1 capitalize">${ch.label}</div>
+        <svg viewBox="0 0 100 100" class="image-reponse w-14 h-14 md:w-20 md:h-20 drop-shadow-md select-none pointer-events-none${classeImage}">${coloredSvg}</svg>
+        <div class="${niv === 3 ? 'text-white font-extrabold text-xl md:text-3xl' : 'text-white/80 font-bold text-xs md:text-sm'} mt-1 capitalize">${ch.label}</div>
       `;
     } else {
       card.innerHTML = `
-        <div class="text-4xl md:text-6xl drop-shadow-md select-none pointer-events-none">${ch.emoji || ch.val}</div>
-        <div class="text-white/95 font-extrabold text-xs md:text-base mt-1 capitalize text-center">${ch.label}</div>
+        <div class="image-reponse text-4xl md:text-6xl drop-shadow-md select-none pointer-events-none${classeImage}">${ch.emoji || ch.val}</div>
+        <div class="${niv === 3 ? 'text-white font-extrabold text-xl md:text-3xl' : 'text-white/95 font-extrabold text-xs md:text-base'} mt-1 capitalize text-center">${ch.label}</div>
       `;
     }
     
-    card.addEventListener('click', () => validerReponse(ch.val, q));
+    card.addEventListener('click', () => q.type === 'ordre' ? toucherTuile(card, q) : validerReponse(ch.val, q));
     grid.appendChild(card);
   });
   
   const allCards = grid.querySelectorAll('.clay-card, .rounded-2xl');
+  const consigne = ++consigneId;
   direQ(q).then(() => {
-    if (qIdx >= questions.length) return;
-    
+    // La partie a changé, la question a déjà avancé, ou la consigne a été relancée : rien à faire
+    if (id !== partieId || questions[qIdx] !== q || enRetour || consigne !== consigneId) return;
+
     // DÉBLOQUER IMMÉDIATEMENT : l'enfant peut cliquer dès maintenant
     allCards.forEach(c => {
       c.classList.remove('disabled', 'opacity-50');
@@ -3736,15 +4287,57 @@ function afficherQ() {
     locked = false;
     updateMascotRendering('game-mascot-slot', userProgress.activeMascot, 'neutral', 80);
     
-    // Lire les options en arrière-plan (l'enfant n'est pas obligé d'attendre)
-    enoncer(Array.from(allCards), q.choix);
+    // Lire les options en arrière-plan (l'enfant n'est pas obligé d'attendre).
+    // Niveau 3 : les choix ne sont plus lus d'office (la bulle les relit).
+    if (niv < 3 && q.type !== 'ordre') enoncer(Array.from(allCards), q.choix);
+  });
+}
+
+/* ══════════ RANGER DANS L'ORDRE (niveau 3) ══════════ */
+function toucherTuile(card, q) {
+  if (locked || enRetour || questions[qIdx] !== q) return;
+  if (card.dataset.val !== q.ordre[q.place]) {
+    card.classList.add('shake-card', 'border-pink-600');
+    setTimeout(() => card.classList.remove('shake-card', 'border-pink-600'), 450);
+    playSynthSound('error');
+    validerReponse('__tuile__', q);
+    return;
+  }
+  stopVoix();
+  enoncant = false;
+  playSynthSound('pop');
+  const caseVide = document.querySelectorAll('#ordre-cases .ordre-case')[q.place];
+  if (caseVide) {
+    caseVide.textContent = card.dataset.val;
+    caseVide.classList.remove('border-dashed', 'border-white/40');
+    caseVide.classList.add('border-emerald-400', 'bg-emerald-500/20');
+  }
+  card.style.visibility = 'hidden';
+  card.style.pointerEvents = 'none';
+  q.place++;
+  if (q.place >= q.ordre.length) validerReponse(q.correct, q);
+}
+
+function remplirCasesOrdre(q) {
+  document.querySelectorAll('#ordre-cases .ordre-case').forEach((c, i) => {
+    c.textContent = q.ordre[i];
+    c.classList.remove('border-dashed', 'border-white/40');
+    c.classList.add('border-emerald-400');
   });
 }
 
 /* ══════════ VALIDATE ACTION ANSWER ══════════ */
 function validerReponse(val, q) {
-  if (locked) return;
-  
+  if (locked || enRetour || questions[qIdx] !== q) return;
+  const id = partieId;
+  // Passe à la question suivante, seulement si l'enfant est toujours sur cette question
+  const questionSuivante = () => {
+    if (id !== partieId || questions[qIdx] !== q) return;
+    document.getElementById('overlay').classList.add('hidden');
+    qIdx++;
+    afficherQ();
+  };
+
   // Arrêter la voix et le highlight si l'enfant clique pendant la lecture
   stopVoix();
   enoncant = false;
@@ -3761,16 +4354,20 @@ function validerReponse(val, q) {
   
   if (ok) {
     locked = true;
+    enRetour = true;
     updateMascotRendering('game-mascot-slot', userProgress.activeMascot, 'correct', 80);
-    
+
     const grid = document.getElementById('game-answers-grid');
     const correctCard = grid.querySelector(`[data-val="${CSS.escape(val)}"]`);
     if (correctCard) {
       correctCard.classList.add('border-4', 'border-emerald-400', 'bg-emerald-950/20');
+      // Niveaux 2 et 3 : la bonne réponse montre son image en clair
+      correctCard.querySelectorAll('.image-reponse').forEach(el => el.classList.remove('image-floue', 'image-cachee'));
     }
-    
+
+    if (chancesRestantes === chancesMax) scorePremier++;
     score++;
-    noterReponse(currentMod, chancesRestantes === 2 ? 'premier' : 'second');
+    noterReponse(currentMod, chancesRestantes === chancesMax ? 'premier' : 'second');
     document.getElementById('game-score').textContent = '⭐ ' + score;
     playSynthSound('success');
     
@@ -3784,14 +4381,8 @@ function validerReponse(val, q) {
     
     // Attendre que la voix finisse complètement avant de passer à la suite
     const voicePromise = fb.key ? direAudio(fb.key, fb.text, 300) : dire(fb.text, 300);
-    voicePromise.then(() => {
-      // Petit délai supplémentaire pour que l'enfant puisse lire
-      setTimeout(() => {
-        document.getElementById('overlay').classList.add('hidden');
-        qIdx++;
-        afficherQ();
-      }, 800);
-    });
+    // Petit délai supplémentaire pour que l'enfant puisse lire
+    voicePromise.then(() => setTimeout(questionSuivante, 800));
     
   } else {
     chancesRestantes--;
@@ -3807,17 +4398,33 @@ function validerReponse(val, q) {
     }
     
     if (chancesRestantes > 0) {
-      direAudio('oups', "Oups ! Réessaie ! Tu vas y arriver !", 200);
       if (cardKo) {
         cardKo.classList.add('disabled', 'opacity-40');
         cardKo.style.pointerEvents = 'none';
       }
+      const choixKo = q.choix.find(c => c.val === val);
+      if (niveauDuJeu(currentMod) === 1 && choixKo && q.type !== 'ordre') {
+        // Niveau 1 : la mascotte dit ce que l'enfant a touché, puis la bonne réponse brille
+        const goodCard = grid.querySelector(`[data-val="${CSS.escape(q.correct)}"]`);
+        if (goodCard) goodCard.classList.add('indice');
+        dire(choixKo.speak || choixKo.label, 200).then(() => {
+          if (id === partieId && questions[qIdx] === q && !enRetour)
+            direAudio('indice_brille', "Ce n'est pas ça. Regarde, la bonne réponse brille !");
+        });
+      } else {
+        direAudio('oups', "Oups ! Réessaie ! Tu vas y arriver !", 200);
+      }
     } else {
       locked = true;
+      enRetour = true;
       noterReponse(currentMod, 'rate');
       // reveal correct answer card
-      const goodCard = grid.querySelector(`[data-val="${CSS.escape(q.correct)}"]`);
-      if (goodCard) goodCard.classList.add('border-4', 'border-emerald-400');
+      if (q.type === 'ordre') remplirCasesOrdre(q);
+      const goodCard = q.type === 'ordre' ? null : grid.querySelector(`[data-val="${CSS.escape(q.correct)}"]`);
+      if (goodCard) {
+        goodCard.classList.add('border-4', 'border-emerald-400');
+        goodCard.querySelectorAll('.image-reponse').forEach(el => el.classList.remove('image-floue', 'image-cachee'));
+      }
       
       const correctChoice = q.choix.find(c => c.val === q.correct);
       const spokenAns = correctChoice ? (correctChoice.speak || correctChoice.label) : q.correct;
@@ -3835,16 +4442,8 @@ function validerReponse(val, q) {
       // la bonne carte est surlignée en vert à l'écran pendant ce temps,
       // donc pas besoin de resynthétiser le mot de la réponse.
       direAudio(enc.key, enc.text, 300)
-        .then(() => {
-          return direQ(q);
-        })
-        .then(() => {
-        setTimeout(() => {
-          document.getElementById('overlay').classList.add('hidden');
-          qIdx++;
-          afficherQ();
-        }, 800);
-      });
+        .then(() => (id === partieId ? direQ(q) : null))
+        .then(() => setTimeout(questionSuivante, 800));
     }
   }
 }
@@ -3863,7 +4462,8 @@ function lancerMemoryMatchGame() {
   currentMod = 'memory';
   locked = false;
   enoncant = false;
-  
+  questions = [];
+
   document.getElementById('game-modname').textContent = "🧠 Jeu de Mémoire";
   document.getElementById('game-score').textContent = '⭐ 0';
   document.getElementById('game-chances').textContent = 'Memory Mode';
@@ -3875,10 +4475,8 @@ function lancerMemoryMatchGame() {
   
   direAudio('memoire_bienvenue', "Bienvenue dans le jeu de mémoire ! Retourne les cartes pour trouver les couples identiques ! C'est très bon pour ton cerveau !");
   
-  // Build deck based on difficulty settings
-  let pairsCount = 6; // 12 cards (medium default)
-  if (parentSettings.difficulty === 'easy') pairsCount = 4; // 8 cards
-  if (parentSettings.difficulty === 'hard') pairsCount = 8; // 16 cards
+  // Nombre de paires selon le niveau de l'enfant : 4 (niveau 1), 6 (niveau 2), 8 (niveau 3)
+  const pairsCount = { 1: 4, 2: 6, 3: 8 }[niveauLePlusHaut()] || 4;
   
   const pickedEmojis = pick(MEMORY_POOL, pairsCount);
   const doubleDeck = [...pickedEmojis, ...pickedEmojis];
@@ -3948,6 +4546,7 @@ function handleMemoryFlip(card) {
 }
 
 function checkMemoryMatch() {
+  const id = partieId;
   memoryLock = true;
   const emoji1 = memoryFirstCard.dataset.emoji;
   const emoji2 = memorySecondCard.dataset.emoji;
@@ -3972,13 +4571,15 @@ function checkMemoryMatch() {
     
     if (memoryMatchesCount === totalPairs) {
       setTimeout(() => {
-        score = 10; // maximum bravo trigger
+        if (id !== partieId) return;
+        score = totalPairs;
         afficherBravo();
       }, 1000);
     }
   } else {
     // Match failure
     setTimeout(() => {
+      if (id !== partieId || !memoryFirstCard || !memorySecondCard) return;
       memoryFirstCard.classList.remove('flipped');
       memorySecondCard.classList.remove('flipped');
       
@@ -4517,14 +5118,37 @@ function afficherBravo() {
     lastEarnedStickerId = null;
   }
   
+  // Niveau : seulement pour les jeux d'apprentissage
+  const blocNiveau = document.getElementById('bravo-niveau');
+  let bilan = null;
+  if (!RECOMPENSES.includes(currentMod) && questions.length) {
+    bilan = bilanNiveau(currentMod, scorePremier, score, questions.length);
+  }
+  if (bilan && bilan.valide) {
+    document.getElementById('bravo-niveau-txt').textContent = bilan.monte
+      ? `⬆️ Niveau ${bilan.niveau} débloqué : ${'★'.repeat(bilan.niveau)}${'☆'.repeat(3 - bilan.niveau)}`
+      : `✅ Niveau ${bilan.niveau} réussi !`;
+    const masques = parentSettings.jeuxMasques || [];
+    const noms = { memory: '🧠 Mémoire', tableau: '🎨 Dessin', course: '🏁 Course' };
+    document.getElementById('bravo-recompenses').innerHTML = RECOMPENSES.filter(m => !masques.includes(m)).map(m =>
+      `<button type="button" onclick="lancerModule('${m}')" class="clay-btn bg-gradient-to-b from-emerald-400 to-teal-500 text-white font-extrabold text-base md:text-lg rounded-2xl px-5 py-3 border-b-4 border-emerald-700 cursor-pointer hover:scale-105">${noms[m]}</button>`
+    ).join('');
+    blocNiveau.classList.remove('hidden');
+    blocNiveau.classList.add('flex');
+  } else {
+    blocNiveau.classList.add('hidden');
+    blocNiveau.classList.remove('flex');
+  }
+
   showPage('page-bravo');
-  
+  const id = partieId;
+
   // Sound chimes
   playSynthSound('success');
   setTimeout(() => playSynthSound('success'), 300);
-  
+
   confettisAction();
-  
+
   let msg, audioKey;
   if (score >= Math.ceil(questions.length * 0.8)) {
     msg = "Bravo champion ! Tu es vraiment fort !";
@@ -4537,7 +5161,14 @@ function afficherBravo() {
     audioKey = 'fin_courage';
   }
 
-  direAudio(audioKey, msg, 600);
+  direAudio(audioKey, msg, 600).then(() => {
+    if (id !== partieId || !bilan || !bilan.valide) return;
+    if (bilan.monte) {
+      return direAudio('niveau_monte', 'Bravo ! Tu passes au niveau suivant !')
+        .then(() => id === partieId && direAudio('recompense_gagnee', 'Tu as gagné une récompense ! Choisis ton activité !'));
+    }
+    return direAudio('recompense_gagnee', 'Tu as gagné une récompense ! Choisis ton activité !');
+  });
 }
 
 function unlockVictoryGift() {
@@ -4601,6 +5232,7 @@ function confettisAction() {
 window.addEventListener('DOMContentLoaded', () => {
   loadProgressAndSettings();
   appliquerJeuxMasques();
+  majAccueilNiveaux();
   
   // setup initial splash image
   updateMascotRendering('splash-mascot-container', userProgress.activeMascot, 'neutral', 320);
@@ -4754,15 +5386,22 @@ document.getElementById('game-bubble').addEventListener('click', () => {
     return;
   }
   if (!questions.length || qIdx >= questions.length) return;
-  
+  // Pendant une félicitation ou une correction, la question est déjà terminée
+  if (enRetour) return;
+
   const q = questions[qIdx];
+  const id = partieId;
+  const consigne = ++consigneId;
   stopVoix();
   enoncant = false;
   locked = true;
   
   const allCards = document.querySelectorAll('#game-answers-grid .clay-card, #game-answers-grid .rounded-2xl');
   allCards.forEach(c => {
-    c.dataset.wasDisabled = c.classList.contains('disabled') ? '1' : '0';
+    // Seule une carte déjà refusée (mauvaise réponse, « opacity-40 ») reste bloquée ensuite.
+    // Avant, une carte pas encore débloquée restait bloquée pour toujours si l'enfant
+    // touchait la bulle pendant la toute première lecture de la question.
+    c.dataset.wasDisabled = c.classList.contains('opacity-40') ? '1' : '0';
     c.classList.add('disabled', 'opacity-50');
     c.style.pointerEvents = 'none';
     c.classList.remove('speaking', 'border-amber-400');
@@ -4771,9 +5410,9 @@ document.getElementById('game-bubble').addEventListener('click', () => {
   updateMascotRendering('game-mascot-slot', userProgress.activeMascot, 'thinking', 80);
   
   direAudio('repete_consigne', 'Écoute encore la question !').then(() => {
-    return direQ(q);
+    return id === partieId && questions[qIdx] === q ? direQ(q) : null;
   }).then(() => {
-    if (qIdx >= questions.length) return;
+    if (id !== partieId || questions[qIdx] !== q || enRetour || consigne !== consigneId) return;
     
     // Remettre l'état des cartes et débloquer
     allCards.forEach(c => {
@@ -4789,8 +5428,8 @@ document.getElementById('game-bubble').addEventListener('click', () => {
     locked = false;
     updateMascotRendering('game-mascot-slot', userProgress.activeMascot, 'neutral', 80);
     
-    // Lire les options en arrière-plan
-    enoncer(Array.from(allCards), q.choix);
+    // Lire les options en arrière-plan (au niveau 3 aussi : c'est l'enfant qui l'a demandé)
+    if (q.type !== 'ordre') enoncer(Array.from(allCards), q.choix);
   });
 });
 

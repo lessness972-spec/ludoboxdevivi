@@ -11,6 +11,11 @@
    - en     : true si la phrase est à dire en anglais
    - aussi  : autres façons d'écrire la même phrase dans l'appli
    - note   : conseil pour l'enregistrement (affiché dans le studio)
+   Pour la génération ElevenLabs (outils/generer-voix.js) seulement :
+   - voix     : texte envoyé à ElevenLabs s'il doit différer de « texte »
+   - langue   : 'fr' impose le français (sinon certaines lettres sortent à l'anglaise)
+   - avant / apres : contexte non prononcé qui aide à la bonne prononciation
+   - remplace : true pour corriger le texte d'une consigne générée par le jeu
 
    Pour enregistrer : ouvrir outils/studio-voix.html dans Edge ou Chrome.
    ══════════════════════════════════════════════════════════════ */
@@ -20,7 +25,8 @@ window.VOIX_PHRASES = [
   { groupe: 'Alphabet · lettres', fichier: 'lettre_a', texte: 'a', note: 'La lettre A' },
   { groupe: 'Alphabet · lettres', fichier: 'lettre_b', texte: 'bé', note: 'La lettre B' },
   { groupe: 'Alphabet · lettres', fichier: 'lettre_c', texte: 'cé', note: 'La lettre C' },
-  { groupe: 'Alphabet · lettres', fichier: 'lettre_d', texte: 'dé', note: 'La lettre D' },
+  { groupe: 'Alphabet · lettres', fichier: 'lettre_d', texte: 'dé', voix: 'D', langue: 'fr',
+    avant: "On récite l'alphabet en français : A, B, C,", apres: ", E, F, G.", note: 'La lettre D' },
   { groupe: 'Alphabet · lettres', fichier: 'lettre_e', texte: 'e', note: 'La lettre E' },
   { groupe: 'Alphabet · lettres', fichier: 'lettre_f', texte: 'effe', note: 'La lettre F' },
   { groupe: 'Alphabet · lettres', fichier: 'lettre_g', texte: 'jé', note: 'La lettre G' },
@@ -33,7 +39,8 @@ window.VOIX_PHRASES = [
   { groupe: 'Alphabet · lettres', fichier: 'lettre_n', texte: 'enne', note: 'La lettre N' },
   { groupe: 'Alphabet · lettres', fichier: 'lettre_o', texte: 'o', note: 'La lettre O' },
   { groupe: 'Alphabet · lettres', fichier: 'lettre_p', texte: 'pé', note: 'La lettre P' },
-  { groupe: 'Alphabet · lettres', fichier: 'lettre_q', texte: 'cu', note: 'La lettre Q' },
+  { groupe: 'Alphabet · lettres', fichier: 'lettre_q', texte: 'cu', voix: 'Q', langue: 'fr',
+    avant: "On récite l'alphabet en français : M, N, O, P,", apres: ", R, S, T.", note: 'La lettre Q' },
   { groupe: 'Alphabet · lettres', fichier: 'lettre_r', texte: 'erre', note: 'La lettre R' },
   { groupe: 'Alphabet · lettres', fichier: 'lettre_s', texte: 'esse', note: 'La lettre S' },
   { groupe: 'Alphabet · lettres', fichier: 'lettre_t', texte: 'té', note: 'La lettre T' },
@@ -42,7 +49,13 @@ window.VOIX_PHRASES = [
   { groupe: 'Alphabet · lettres', fichier: 'lettre_w', texte: 'double vé', note: 'La lettre W' },
   { groupe: 'Alphabet · lettres', fichier: 'lettre_x', texte: 'ixe', note: 'La lettre X' },
   { groupe: 'Alphabet · lettres', fichier: 'lettre_y', texte: 'i grec', note: 'La lettre Y' },
-  { groupe: 'Alphabet · lettres', fichier: 'lettre_z', texte: 'zède', note: 'La lettre Z' },
+  { groupe: 'Alphabet · lettres', fichier: 'lettre_z', texte: 'zède', voix: 'Z', langue: 'fr',
+    avant: "On récite l'alphabet en français : V, W, X, Y,", apres: ". Voilà tout l'alphabet !", note: 'La lettre Z' },
+
+  /* ── Alphabet : D, Q et Z étaient prononcés à l'anglaise (« dee », « queue », « zed ») ── */
+  { groupe: 'Alphabet · consignes', fichier: 'alpha_q2_D', remplace: true, langue: 'fr', texte: 'Quelle image commence par la lettre D ?' },
+  { groupe: 'Alphabet · consignes', fichier: 'alpha_q2_Q', remplace: true, langue: 'fr', texte: 'Quelle image commence par la lettre Q ?' },
+  { groupe: 'Alphabet · consignes', fichier: 'alpha_q2_Z', remplace: true, langue: 'fr', texte: 'Quelle image commence par la lettre Z ?' },
 
   /* ── Alphabet : consignes manquantes ── */
   { groupe: 'Alphabet · consignes', fichier: 'alpha_q1_Y', texte: 'Clique sur la lettre qui commence le mot Yack !',
@@ -81,6 +94,17 @@ window.VOIX_PHRASES = [
   { groupe: 'Chiffres', fichier: 'chiffre_huit',   texte: 'huit' },
   { groupe: 'Chiffres', fichier: 'chiffre_neuf',   texte: 'neuf' },
   { groupe: 'Chiffres', fichier: 'chiffre_dix',    texte: 'dix' },
+  { groupe: 'Chiffres', fichier: 'chiffre_onze', texte: 'onze' },
+  { groupe: 'Chiffres', fichier: 'chiffre_treize', texte: 'treize' },
+  { groupe: 'Chiffres', fichier: 'chiffre_quatorze', texte: 'quatorze' },
+  { groupe: 'Chiffres', fichier: 'chiffre_quinze', texte: 'quinze' },
+  { groupe: 'Chiffres', fichier: 'chiffre_seize', texte: 'seize' },
+  { groupe: 'Chiffres', fichier: 'chiffre_dix_sept', texte: 'dix-sept' },
+  { groupe: 'Chiffres', fichier: 'chiffre_dix_huit', texte: 'dix-huit' },
+  { groupe: 'Chiffres', fichier: 'chiffre_dix_neuf', texte: 'dix-neuf' },
+  { groupe: 'Chiffres', fichier: 'chiffre_vingt', texte: 'vingt' },
+  { groupe: 'Nourriture', fichier: 'mot_fruit', texte: 'fruit' },
+  { groupe: 'Nourriture', fichier: 'mot_legume', texte: 'légume' },
 
   /* ── Couleurs ── */
   { groupe: 'Couleurs', fichier: 'couleur_rouge',     texte: 'rouge' },
@@ -173,6 +197,12 @@ window.VOIX_PHRASES = [
   { groupe: 'Je lis', fichier: 'syllabe_la', texte: 'la',  note: 'Juste le son, court : « la »' },
   { groupe: 'Je lis', fichier: 'syllabe_ba', texte: 'ba',  note: 'Juste le son, court : « ba »' },
   { groupe: 'Je lis', fichier: 'syllabe_ga', texte: 'ga',  note: 'Juste le son, court : « ga » (GÂ de gâteau)' },
+  { groupe: 'Je lis', fichier: 'syllabe_man', texte: 'man', note: 'Juste le son, court (MAN de maman)' },
+  { groupe: 'Je lis', fichier: 'syllabe_on', texte: 'on', note: 'Juste le son, court (ON de lion)' },
+  { groupe: 'Je lis', fichier: 'syllabe_leil', texte: 'leille', note: 'Juste le son, court (LEIL de soleil)' },
+  { groupe: 'Je lis', fichier: 'syllabe_son', texte: 'son', note: 'Juste le son, court (SON de maison)' },
+  { groupe: 'Je lis', fichier: 'syllabe_pin', texte: 'pin', note: 'Juste le son, court (PIN de lapin)' },
+  { groupe: 'Je lis', fichier: 'syllabe_teau', texte: 'to', note: 'Juste le son, court (TEAU de bateau)' },
 
   /* ── Vivre ensemble ── */
   { groupe: 'Vivre ensemble', fichier: 'regles_act_dire_bonjour',   texte: 'Dire bonjour' },

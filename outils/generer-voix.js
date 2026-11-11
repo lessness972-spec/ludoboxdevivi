@@ -5,6 +5,9 @@
      node outils/generer-voix.js girafe --essai   (liste sans rien générer)
      node outils/generer-voix.js girafe           (génère audio/girafe/*.mp3)
      node outils/generer-voix.js lion             (complète les fichiers manquants de audio/lion/)
+     node outils/generer-voix.js lion --refaire lettre_d,alpha_q2_D
+                                                  (regénère ces fichiers ; l'ancienne version
+                                                   est rangée dans outils/anciens-audios/<mascotte>/)
 
    Nécessite :
      outils/cle-elevenlabs.txt   la clé API (jamais envoyée sur GitHub)
@@ -45,40 +48,52 @@ function phrasesDuJeu() {
   const X = ctx.__x;
 
   const phrases = new Map(); // fichier -> { texte, en }
-  const ajouter = (fichier, texte, en = false) => {
-    if (!fichier || !texte || phrases.has(fichier)) return;
+  const ajouter = (fichier, texte, en = false, options = {}) => {
+    if (!fichier || !texte || (phrases.has(fichier) && !options.remplace)) return;
     if (/^(lion|girafe|panthere|koala)_/.test(fichier)) return; // phrases propres à chaque mascotte
     texte = String(texte).replace(/[●]+/g, '').replace(/\s*—\s*/g, ' ').replace(/\s+:\s+/g, ' : ')
       .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, '').replace(/\s{2,}/g, ' ').trim();
-    phrases.set(fichier, { texte, en });
+    phrases.set(fichier, { texte, en, langue: options.langue, avant: options.avant, apres: options.apres });
   };
   // Une clé absente de AUDIO_BANK désigne directement le fichier <clé>.mp3 (comme dans l'appli)
   const fichierDeCle = k => k && (X.AUDIO_BANK[k] ? path.basename(X.AUDIO_BANK[k], '.mp3') : k);
 
   // Consignes et félicitations (tirages répétés pour tout couvrir)
-  X.parentSettings.difficulty = 'hard';
-  for (const mod of ['alphabet', 'chiffres', 'couleurs', 'formes', 'animaux', 'nourriture', 'lecture', 'regles', 'contraires', 'anglais', 'vetements', 'calendrier', 'heure'])
-    for (let i = 0; i < 600; i++)
-      for (const q of X.buildQ(mod)) {
-        ajouter(fichierDeCle(q.audioKey), q.consigneDisplay || q.consigne);
-        ajouter(fichierDeCle(q.audioBravo), q.bravo);
-      }
+  // Chaque niveau a ses propres questions : on les parcourt tous
+  for (const niveau of [1, 2, 3]) {
+    X.parentSettings.difficulty = niveau;
+    for (const mod of ['alphabet', 'chiffres', 'couleurs', 'formes', 'animaux', 'nourriture', 'lecture', 'regles', 'contraires', 'anglais', 'vetements', 'calendrier', 'heure'])
+      for (let i = 0; i < 400; i++)
+        for (const q of X.buildQ(mod)) {
+          ajouter(fichierDeCle(q.audioKey), q.consigneDisplay || q.consigne);
+          ajouter(fichierDeCle(q.audioBravo), q.bravo);
+        }
+  }
   X.STICKERS.forEach(s => ajouter(fichierDeCle(s.audioKey), s.voice));
   X.BRAVO_FEEDBACK.concat(X.ENCOURAGE_FEEDBACK).forEach(f => ajouter(fichierDeCle(f.key), f.text));
   // Phrases écrites directement dans le code : direAudio('cle', "texte")
   for (const m of html.matchAll(/direAudio\('([a-z_0-9]+)',\s*(["'])(.*?)\2/g)) ajouter(fichierDeCle(m[1]), m[3]);
   // Mots des réponses et phrases diverses
-  ctx.window.VOIX_PHRASES.forEach(p => ajouter(p.fichier, p.texte, !!p.en));
+  // « voix » : texte envoyé à ElevenLabs s'il diffère du texte de l'appli ;
+  // « remplace » : corrige le texte d'une consigne générée par le jeu.
+  ctx.window.VOIX_PHRASES.forEach(p => ajouter(p.fichier, p.voix || p.texte, !!p.en, p));
   return phrases;
 }
 
 /* ── 2. Appel ElevenLabs ── */
-async function generer(cle, voixId, reglages, texte, en) {
-  const corps = { text: texte, model_id: en ? MODELE_ANGLAIS : MODELE, voice_settings: { ...reglages, speed: VITESSE } };
-  if (en) corps.language_code = 'en';
+async function generer(cle, voixId, reglages, texte, en, p = {}) {
+  // langue imposée (ex. 'fr' pour les lettres) : seul le modèle turbo accepte language_code
+  const langue = en ? 'en' : p.langue;
+  const corps = { text: texte, model_id: langue ? MODELE_ANGLAIS : MODELE, voice_settings: { ...reglages, speed: VITESSE } };
+  if (langue) corps.language_code = langue;
+  if (p.avant || p.apres) {
+    // Contexte fourni par la phrase (non prononcé), ex. l'alphabet autour d'une lettre
+    if (p.avant) corps.previous_text = p.avant;
+    if (p.apres) corps.next_text = p.apres;
+  }
   // Textes courts : sans contexte, le modèle prend souvent un accent anglais (« Baleine » -> « Bye, Laney »).
   // Ce contexte français n'est pas prononcé, il fixe seulement la langue.
-  else if (texte.split(/\s+/).length <= 3) {
+  else if (!langue && texte.split(/\s+/).length <= 3) {
     corps.previous_text = 'Écoute bien, je vais te dire un mot en français :';
     corps.next_text = "C'est un mot français.";
   }
@@ -108,7 +123,10 @@ async function generer(cle, voixId, reglages, texte, en) {
   }
   const dossier = path.join(RACINE, 'audio', mascotte);
   const phrases = phrasesDuJeu();
-  const aFaire = [...phrases].filter(([f]) => !fs.existsSync(path.join(dossier, f + '.mp3')));
+  const iRefaire = process.argv.indexOf('--refaire');
+  const aRefaire = iRefaire > 0 ? (process.argv[iRefaire + 1] || '').split(',').filter(Boolean) : [];
+  aRefaire.forEach(f => { if (!phrases.has(f)) { console.log(`Phrase inconnue : ${f}`); process.exit(1); } });
+  const aFaire = [...phrases].filter(([f]) => aRefaire.includes(f) || !fs.existsSync(path.join(dossier, f + '.mp3')));
   const nbCar = aFaire.reduce((a, [, p]) => a + p.texte.length, 0);
   console.log(`${mascotte} : ${aFaire.length} phrases à générer sur ${phrases.size} (${nbCar} caractères)`);
 
@@ -132,8 +150,15 @@ async function generer(cle, voixId, reglages, texte, en) {
   let ok = 0, erreurs = 0;
   for (const [fichier, p] of aFaire) {
     try {
-      const mp3 = await generer(cle, voixId, reglages, p.texte, p.en);
-      fs.writeFileSync(path.join(dossier, fichier + '.mp3'), mp3);
+      const mp3 = await generer(cle, voixId, reglages, p.texte, p.en, p);
+      const cible = path.join(dossier, fichier + '.mp3');
+      if (fs.existsSync(cible)) {
+        // On garde l'ancienne version de côté (au cas où la nouvelle serait moins bonne)
+        const archive = path.join(__dirname, 'anciens-audios', mascotte);
+        fs.mkdirSync(archive, { recursive: true });
+        fs.copyFileSync(cible, path.join(archive, fichier + '.mp3'));
+      }
+      fs.writeFileSync(cible, mp3);
       ok++;
       console.log(`✅ ${ok}/${aFaire.length} ${fichier}`);
     } catch (e) {

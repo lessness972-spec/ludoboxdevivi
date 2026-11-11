@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ludobox-vivi-v9';
+const CACHE_NAME = 'ludobox-vivi-v11';
 const ASSETS = [
   './',
   './index.html',
@@ -68,6 +68,8 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   e.respondWith(
-    caches.match(e.request).then(cached => cached || fetch(e.request).catch(() => caches.match('./index.html')))
+    caches.match(e.request).then(cached => cached || fetch(e.request).catch(() =>
+      // Hors ligne : la page d'accueil seulement pour une page, jamais à la place d'un son ou d'une image
+      e.request.mode === 'navigate' ? caches.match('./index.html') : Response.error()))
   );
 });
