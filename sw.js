@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ludobox-vivi-v11';
+const CACHE_NAME = 'ludobox-vivi-v12';
 const ASSETS = [
   './',
   './index.html',

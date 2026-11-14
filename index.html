@@ -4257,10 +4257,16 @@ function afficherQ() {
     } else if (q.type === 'clock') {
       card.innerHTML = ch.svg;
     } else if (q.type === 'shape') {
+      // Une forme se reconnaît au dessin : on ne la cache ni ne la floute jamais
+      // (sinon un enfant de 5-6 ans devrait lire « losange »). Au niveau 3, la
+      // forme est seule et plus grande, sans son nom ; la difficulté vient des
+      // 4 formes qui se ressemblent et de la chance unique.
       const coloredSvg = ch.svg.replace('__COL__', ch.col);
-      card.innerHTML = `
-        <svg viewBox="0 0 100 100" class="image-reponse w-14 h-14 md:w-20 md:h-20 drop-shadow-md select-none pointer-events-none${classeImage}">${coloredSvg}</svg>
-        <div class="${niv === 3 ? 'text-white font-extrabold text-xl md:text-3xl' : 'text-white/80 font-bold text-xs md:text-sm'} mt-1 capitalize">${ch.label}</div>
+      card.innerHTML = niv === 3
+        ? `<svg viewBox="0 0 100 100" class="w-20 h-20 md:w-28 md:h-28 drop-shadow-md select-none pointer-events-none" role="img" aria-label="${ch.label}">${coloredSvg}</svg>`
+        : `
+        <svg viewBox="0 0 100 100" class="w-14 h-14 md:w-20 md:h-20 drop-shadow-md select-none pointer-events-none">${coloredSvg}</svg>
+        <div class="text-white/80 font-bold text-xs md:text-sm mt-1 capitalize">${ch.label}</div>
       `;
     } else {
       card.innerHTML = `
