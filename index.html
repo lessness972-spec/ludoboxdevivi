@@ -1038,6 +1038,11 @@ footer {
         <button data-age="5-6" onclick="setAge('5-6', this)" class="age-btn py-2 rounded-xl text-xs font-extrabold border-b-4 bg-slate-800 text-white border-slate-950 cursor-pointer">5-6 ans</button>
       </div>
       <p class="text-[10px] text-white/50 leading-snug">Chaque jeu démarre au niveau de cet âge (3-4 ans : niveau 1, 4-5 ans : niveau 2, 5-6 ans : niveau 3), puis s'adapte tout seul. Changer l'âge remet les niveaux des jeux à zéro.</p>
+      <label class="mt-1 flex items-center gap-2 text-xs font-bold text-white/70 cursor-pointer">
+        <input id="sait-lire" type="checkbox" onchange="basculerSaitLire(this.checked)" class="w-4 h-4 accent-amber-400">
+        📖 Mon enfant sait lire
+      </label>
+      <p class="text-[10px] text-white/50 leading-snug">Décoché : les réponses restent des images (formes, nourriture, animaux…), jamais floutées ni remplacées par un mot à lire. Coché : aux niveaux 2 et 3, l'image est floutée puis cachée et il faut lire le mot.</p>
     </div>
 
     <div class="flex flex-col gap-1.5">
@@ -1051,7 +1056,7 @@ footer {
       <p class="text-[10px] text-white/50 leading-snug">
         <strong>1 · Petit (3-4 ans)</strong> : images nettes, réponses illuminées, 3 choix très différents. Après une erreur, la mascotte dit le nom de la carte touchée et la bonne réponse brille.
         <strong>2 · Moyen (4-5 ans)</strong> : images floutées, réponses illuminées, 3 choix, questions plus variées (minuscules, nombres jusqu'à 10…).
-        <strong>3 · Grand (5-6 ans)</strong> : plus d'image ni d'illumination, 4 choix qui se ressemblent (b/d, 6/9…), une seule chance, les choix ne sont plus lus (la bulle les relit). Nouvelles questions : nombres jusqu'à 20, additions, écrire un mot, ranger dans l'ordre.
+        <strong>3 · Grand (5-6 ans)</strong> : plus d'illumination (et plus d'image si l'enfant sait lire), 4 choix qui se ressemblent (b/d, 6/9…), une seule chance, les choix ne sont plus lus (la bulle les relit). Nouvelles questions : nombres jusqu'à 20, additions, écrire un mot, ranger dans l'ordre.
         En <strong>automatique</strong>, chaque jeu a son propre niveau : l'enfant monte quand il trouve 8 réponses sur 10 du premier coup, et redescend après 2 parties difficiles de suite.
       </p>
     </div>
@@ -1974,6 +1979,7 @@ let parentSettings = {
   pitch: 1.55,
   difficulty: 'auto', // 'auto' (niveau propre à chaque jeu) ou 1, 2, 3 (niveau imposé par les parents)
   recompensesLibres: false, // true : dessin, course et mémoire ouverts sans ticket
+  saitLire: false, // false : réponses toujours en images (jamais un mot seul à lire)
   age: null, // '3-4', '4-5' ou '5-6' : niveau de départ des jeux
   timerMinutes: 0, // 0 = infinite
   timerStartedAt: null,
@@ -2112,6 +2118,12 @@ function majAccueilNiveaux() {
       btn.appendChild(badge);
     }
   });
+}
+
+function basculerSaitLire(lit) {
+  playSynthSound('pop');
+  parentSettings.saitLire = !!lit;
+  saveSettings();
 }
 
 function basculerRecompensesLibres(libre) {
@@ -3017,6 +3029,8 @@ function openParentsDashboard() {
   const diffBtns = document.querySelectorAll('.diff-btn');
   const caseLibres = document.getElementById('recompenses-libres');
   if (caseLibres) caseLibres.checked = !!parentSettings.recompensesLibres;
+  const caseLire = document.getElementById('sait-lire');
+  if (caseLire) caseLire.checked = !!parentSettings.saitLire;
   surlignerBoutons('.age-btn', document.querySelector(`.age-btn[data-age="${parentSettings.age}"]`));
   diffBtns.forEach(btn => {
     const val = btn.dataset.niveau === String(parentSettings.difficulty);
@@ -4187,8 +4201,12 @@ function afficherQ() {
   if (q.type === 'ordre') q.place = 0;
   updateMascotRendering('game-mascot-slot', userProgress.activeMascot, 'thinking', 80);
 
-  // Niveau 2 : image floutée ; niveau 3 : image cachée (montrée à la bonne réponse)
-  const classeImage = niv === 3 ? ' image-cachee' : niv === 2 ? ' image-floue' : '';
+  // Niveau 2 : image floutée ; niveau 3 : image cachée (montrée à la bonne réponse).
+  // Seulement si l'enfant sait lire (réglage parents) : sinon il ne resterait
+  // qu'un mot qu'il ne peut pas lire, les réponses restent donc des images.
+  const lit = !!parentSettings.saitLire;
+  const classeImage = !lit ? '' : niv === 3 ? ' image-cachee' : niv === 2 ? ' image-floue' : '';
+  const grandMot = lit && niv === 3;
   document.getElementById('game-consigne').textContent = q.consigneDisplay || q.consigne;
   document.getElementById('game-score').textContent = '⭐ ' + score;
   document.getElementById('game-chances').textContent = chancesHTML(chancesRestantes);
@@ -4257,12 +4275,16 @@ function afficherQ() {
     } else if (q.type === 'clock') {
       card.innerHTML = ch.svg;
     } else if (q.type === 'shape') {
-      // Une forme se reconnaît au dessin : on ne la cache ni ne la floute jamais
-      // (sinon un enfant de 5-6 ans devrait lire « losange »). Au niveau 3, la
-      // forme est seule et plus grande, sans son nom ; la difficulté vient des
-      // 4 formes qui se ressemblent et de la chance unique.
+      // Enfant qui sait lire, niveau 3 : il faut lire le nom (forme cachée).
+      // Sinon la forme reste dessinée, jamais floutée ; au niveau 3 elle est
+      // seule et plus grande, sans son nom : la difficulté vient des 4 formes
+      // qui se ressemblent et de la chance unique.
       const coloredSvg = ch.svg.replace('__COL__', ch.col);
-      card.innerHTML = niv === 3
+      card.innerHTML = grandMot
+        ? `
+        <svg viewBox="0 0 100 100" class="image-reponse w-14 h-14 md:w-20 md:h-20 drop-shadow-md select-none pointer-events-none${classeImage}">${coloredSvg}</svg>
+        <div class="text-white font-extrabold text-xl md:text-3xl mt-1 capitalize">${ch.label}</div>`
+        : niv === 3
         ? `<svg viewBox="0 0 100 100" class="w-20 h-20 md:w-28 md:h-28 drop-shadow-md select-none pointer-events-none" role="img" aria-label="${ch.label}">${coloredSvg}</svg>`
         : `
         <svg viewBox="0 0 100 100" class="w-14 h-14 md:w-20 md:h-20 drop-shadow-md select-none pointer-events-none">${coloredSvg}</svg>
@@ -4271,7 +4293,7 @@ function afficherQ() {
     } else {
       card.innerHTML = `
         <div class="image-reponse text-4xl md:text-6xl drop-shadow-md select-none pointer-events-none${classeImage}">${ch.emoji || ch.val}</div>
-        <div class="${niv === 3 ? 'text-white font-extrabold text-xl md:text-3xl' : 'text-white/95 font-extrabold text-xs md:text-base'} mt-1 capitalize text-center">${ch.label}</div>
+        <div class="${grandMot ? 'text-white font-extrabold text-xl md:text-3xl' : 'text-white/95 font-extrabold text-xs md:text-base'} mt-1 capitalize text-center">${ch.label}</div>
       `;
     }
     
