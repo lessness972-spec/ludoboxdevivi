@@ -1,0 +1,12 @@
+{
+  "apps": [
+    {
+      "app_id": "app_515ab895-ddc4-464d-ac95-31f7a1c7ad13",
+      "org_id": "user_e68900d2-d61a-4099-bb90-280b6c563e4c",
+      "deploy_url": "https://push-n3-par-clevercloud-customers.services.clever-cloud.com/app_515ab895-ddc4-464d-ac95-31f7a1c7ad13.git",
+      "git_ssh_url": "git+ssh://git@push-n3-par-clevercloud-customers.services.clever-cloud.com/app_515ab895-ddc4-464d-ac95-31f7a1c7ad13.git",
+      "name": "ludobox",
+      "alias": "ludobox"
+    }
+  ]
+}
